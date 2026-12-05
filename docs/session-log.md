@@ -46,3 +46,16 @@ One entry per session (template in `../../00-ai-native-sdlc-tutor-roadmap.md` §
 - Problems + how solved: migration numbering bug (audit log V6 created before V4) → renumbered by creation order.
   npx Redocly lint blocked by auto mode → light Node ref check now; full lint added as a dev dependency in T0.
 - Next: Session 3 Part B — Arabic PDF spike (ADR-005) and JSONB measurement (ADR-004).
+
+## Session 3 (Part B) — 2026-12-05 — Design: spikes
+- Goal: settle ADR-004 and ADR-005 with evidence before planning features.
+- Done: Arabic PDF spike (pass) and JSONB vs typed-table measurement on 936,000 rows; results in
+  docs/spikes/S3B-results.md; ADR-004 and ADR-005 accepted. Spike code on branch spike/session-3b (not merged).
+- I learned (tech): bidi trap (number + unit flips in RTL → wrap in dir="ltr"); JFreeSVG size quirk; fonts must be
+  bundled; EXPLAIN ANALYZE; JSONB costs 2–5× on raw rows but precomputed KPIs make the dashboard identical.
+- I learned (AI-SDLC): a spike answers one question with evidence, then is thrown away; look at the real output
+  (rendered PNG), don't trust "it ran".
+- Decisions / ADRs: ADR-004 Accepted (JSONB), ADR-005 Accepted (OpenHTMLtoPDF) with 3 rules for F6.
+- Problems + how solved: Maven Central TLS handshake failure → retry worked; SVG fix regex missed (single quotes)
+  → inspected the real SVG output, fixed.
+- Next session: Session 4 — Plan (backlog with estimates, slash commands, T0 walking skeleton).

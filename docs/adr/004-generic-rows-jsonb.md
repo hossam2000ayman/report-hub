@@ -1,6 +1,6 @@
 # ADR-004: Store uploaded rows as JSONB (generic) vs typed tables
 
-- **Status:** Proposed. **Final decision after the Session 3 measurement (approach duel).**
+- **Status:** Accepted (2026-12-05, after the Session 3B measurement: `docs/spikes/S3B-results.md`)
 - **Date:** 2026-12-05
 - **Traces to:** US-04, NFR-01, BR-04, BR-11
 
@@ -16,14 +16,17 @@ Admins define their own templates (US-04), so columns are not known at compile t
 | C. EAV (`row_id, column, value` one row per cell) | Fully generic | Huge row counts (×columns), slow aggregates, painful queries |
 
 ## Decision
-Proposed: **A**, because KPIs are precomputed on upload (BR-04), so the dashboard rarely touches raw rows.
-**To confirm in Session 3:** load ~1M seeded rows, measure KPI recalculation and dashboard queries with
-`EXPLAIN ANALYZE` for A vs a typed table for the Climate template, then mark this ADR Accepted or change it.
+We will use **A**, because KPIs are precomputed on upload (BR-04), so the dashboard never touches raw rows.
+
+**Evidence (936,000 rows, `EXPLAIN ANALYZE`, warm cache):** KPIs for one upload 13.4 ms (A) vs 2.5 ms (typed);
+dashboard queries 0.3 ms for both (they read `kpi_value`); table size 187 MB (A) vs 106 MB (typed).
+Typed is 2–5× faster on raw rows, but A stays ~750× under the upload budget (NFR-02) and the dashboard is
+identical (NFR-01). Typed tables would need runtime DDL per template, which is the bigger risk.
 
 ## Consequences
 - Positive: one schema for all templates; BR-11 (columns locked after first upload) keeps old rows consistent.
-- Negative / risks: if users later want ad-hoc queries on raw rows, JSONB will be slower than columns.
-- What would make us revisit this: the measurement fails NFR-01, or 2.0 adds free-form raw-data exploration.
+- Negative / risks: raw-row queries are 2–5× slower than typed columns; storage ~1.8× bigger.
+- What would make us revisit this: 2.0 adds free-form raw-data exploration, or free-tier storage runs out.
 
 ## Learning notes (tutor mode)
 Decide with numbers, not opinions: the measurement in Session 3 is what makes this a senior decision.
