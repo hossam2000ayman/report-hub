@@ -1,0 +1,41 @@
+# --- Secrets (never commit) ---
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# --- Java / Gradle ---
+.gradle/
+build/
+backend/build/
+!gradle/wrapper/gradle-wrapper.jar
+*.class
+hs_err_pid*
+
+# --- Node / Vue ---
+node_modules/
+frontend/dist/
+.vite/
+coverage/
+*.log
+pnpm-debug.log*
+
+# --- Test output ---
+test-results/
+playwright-report/
+
+# --- IDEs / OS ---
+.idea/
+*.iml
+.vscode/*
+!.vscode/extensions.json
+.DS_Store
+Thumbs.db
+
+# --- Local data ---
+uploads-local/
+*.local.xlsx
+
+# --- Claude Code personal settings (team settings.json IS committed) ---
+.claude/settings.local.json
