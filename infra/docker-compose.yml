@@ -1,0 +1,24 @@
+# Local dependencies. Usage (from repo root):
+#   cp infra/.env.example infra/.env   # once; then set your own DB_PASSWORD
+#   docker compose -f infra/docker-compose.yml up -d
+name: reporthub
+
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: ${DB_NAME:-reporthub}
+      POSTGRES_USER: ${DB_USER:-reporthub}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in infra/.env}
+    ports:
+      - "${DB_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  pgdata:

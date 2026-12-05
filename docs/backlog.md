@@ -19,7 +19,7 @@
 
 | ID | Task | Est (h) | Actual | Status |
 |---|---|---:|---:|---|
-| T0.1 | Backend scaffold: Gradle Kotlin DSL + version catalog, Spring Boot 4 app, Actuator health, Flyway + PostgreSQL, Spotless, Modulith verify test, Testcontainers context test, `infra/docker-compose.yml` | 4 | | ☐ |
+| T0.1 | Backend scaffold: Gradle Kotlin DSL + version catalog, Spring Boot 4 app, Actuator health, Flyway + PostgreSQL, Spotless, Modulith verify test, Testcontainers context test, `infra/docker-compose.yml` | 4 | | ✅ done |
 | T0.2 | Frontend scaffold: Vite + Vue 3 + TS strict, Pinia, Router, vue-i18n (ar/en + `dir` switch), ESLint + Prettier, Vitest, openapi-typescript client generation + contract lint; home page shows backend health | 4 | | ☐ |
 | T0.3 | One deployable: frontend built into the Boot jar, SPA route fallback, multi-stage `Dockerfile`, `docker compose up` runs app + DB | 3 | | ☐ |
 | T0.4 | CI: GitHub Actions on PR — backend build/test, frontend lint/test/build, contract lint, Docker build | 2 | | ☐ |
