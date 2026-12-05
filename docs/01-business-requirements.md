@@ -1,6 +1,6 @@
 # P1 — ReportHub · Business Requirements (walkthrough)
 
-> Status: **Draft v0.1, to challenge in Session 1.** Working name; rename freely.
+> Status: **v0.2, Session 1 decisions applied (2026-12-05).** Working name; rename freely.
 > IDs: `G` goal · `F` feature · `US` user story · `BR` business rule · `NFR` non-functional · `S` screen · `Q` open question.
 
 ---
@@ -46,15 +46,16 @@ sales**, to show the system is generic.
 
 | Release | Includes |
 |---|---|
-| **1.0 MVP** | F1 auth & users · F2 sites · F3 dataset templates · F4 upload & validation · F5 dashboard · F6 PDF report · F7 thresholds & alerts (in-app) |
-| 1.1 | F8 scheduled email reports · F9 comparisons (month vs month, site vs site) · CSV export |
+| **1.0 MVP** | F1 auth & users · F2 sites + company settings · F3 dataset templates · F4 upload & validation · F5 dashboard · F6 PDF report (on demand) · F7 thresholds & alerts (in-app) |
+| 1.1 | F8 scheduled email reports · F9 comparisons (month vs month, site vs site) · CSV export · email user invites · KPI formulas across columns (Q-1) · audit log screen · stored "past reports" list |
 | 2.0 (ideas) | Google Sheets import, API ingestion, more chart types |
 
 ## 5. Features & user stories
 
 ### F1 — Sign in & users
-- **US-01** As an admin, I invite a user by email and assign a role (Admin, Uploader, Viewer) and the sites they can access.
-- **US-02** As a user, I sign in with email + password and stay signed in for the working day.
+- **US-01** As an admin, I create a user with a temporary password and assign a role (Admin, Uploader, Viewer) and the sites they can access. (Email invites: 1.1.)
+- **US-02** As a user, I sign in with email + password and stay signed in for the working day (session ends after 8 hours).
+- **US-16** As an admin, I change a user's role and sites, reset their password, or deactivate them; deactivated users can't sign in.
 ```gherkin
 Scenario: Uploader only sees assigned sites
   Given user "sara" is an Uploader assigned to site "Warehouse 03"
@@ -64,9 +65,11 @@ Scenario: Uploader only sees assigned sites
 
 ### F2 — Sites
 - **US-03** As an admin, I create/edit/deactivate sites (name AR/EN, code, city).
+- **US-17** As an admin, I set company settings: name (AR/EN), logo (used in the PDF) and timezone (BR-07).
 
 ### F3 — Dataset templates
-- **US-04** As an admin, I define a dataset template: name, columns (name, type: number/date/text, required, unit, min/max), and the KPIs to compute (avg/min/max/sum/count over a column, % of rows outside a threshold).
+- **US-04** As an admin, I define a dataset template: name, columns (name, type: number/date/text, required, unit, min/max), and the KPIs to compute (avg/min/max/sum/count over a column, % of rows outside a **row limit**, e.g. "% of rows with temperature > 30"), and the **sites assigned** to the template (the sites expected to upload it).
+  A *row limit* belongs to a KPI definition and is checked per row; a *KPI threshold* (F7) is checked on the KPI result.
 - **US-05** As an uploader, I download an empty Excel template for a dataset so my file always has the right columns.
 
 ### F4 — Upload & validation
@@ -91,13 +94,13 @@ Scenario: Re-upload replaces the month
 ### F5 — Dashboard
 - **US-09** As a viewer, I see KPI cards (e.g., avg temperature, % readings above threshold) for a chosen dataset, period and site(s).
 - **US-10** As a viewer, I see a trend chart per month and a site comparison chart; I can filter by site, period and dataset.
-- **US-11** As a viewer, I see which sites haven't uploaded this month ("missing uploads").
+- **US-11** As a viewer, I see which assigned sites haven't uploaded for the last **complete** month in the chosen period ("missing uploads", BR-13).
 
 ### F6 — PDF report
-- **US-12** As a viewer, I generate a PDF report for a dataset + period (+ optional sites) in Arabic or English, with the company logo, KPI summary, charts and a table of outliers.
+- **US-12** As a viewer, I generate a PDF report for a dataset + period (+ optional sites) in Arabic or English, with the company logo, KPI summary, charts and a table of outliers (site + month + KPI whose severity is `warning` or `critical`, BR-06). Generated on demand, not stored in 1.0.
 
 ### F7 — Thresholds & alerts
-- **US-13** As an admin, I set thresholds per KPI (e.g., temperature > 30 °C = warning, > 35 = critical).
+- **US-13** As an admin, I set thresholds per KPI (e.g., temperature > 30 °C = warning, > 35 = critical). Changing a threshold recalculates severity and alerts for all stored months (BR-12).
 - **US-14** As a viewer, I see alert badges on the dashboard and in a list after each upload that breaks a threshold.
 
 ### F8 — Scheduled reports (1.1)
@@ -108,14 +111,19 @@ Scenario: Re-upload replaces the month
 | ID | Rule |
 |---|---|
 | BR-01 | One **active** upload per (site, dataset, month). A new upload replaces it; old versions stay in history, read-only. |
-| BR-02 | A file is accepted only if **all** rows pass validation (all-or-nothing). Max 10 MB, max 50,000 rows. |
+| BR-02 | A file is accepted only if **all** rows pass validation (all-or-nothing). Max 10 MB, max 50,000 rows. Formats: `.xlsx` (first sheet only) and `.csv` (UTF-8 with or without BOM, comma-separated); `.xls` and other formats rejected with a clear error. Headers in row 1; empty trailing rows ignored. |
 | BR-03 | Column headers must match the template (case- and space-insensitive; Arabic or English header accepted). |
 | BR-04 | KPIs are recalculated from stored rows after every accepted upload. Never cache stale values after a replace. |
 | BR-05 | Uploaders can upload only for their assigned sites; viewers see only assigned sites; admins see all. |
-| BR-06 | Threshold severity: `ok` < warning ≤ `warning` < critical ≤ `critical`. An alert is created per (site, KPI, month) breach. |
+| BR-06 | Threshold severity: `ok` < warning ≤ `warning` < critical ≤ `critical`. An alert is created per (site, KPI, month) breach. A re-upload deletes and recalculates that month's alerts in the same transaction (BR-04). |
 | BR-07 | Months are calendar months in the company's timezone (default Africa/Cairo). |
 | BR-08 | Deactivated sites keep their history but can't receive uploads. |
-| BR-09 | Every upload, replace, template change and user change is recorded in an audit log (who, what, when). |
+| BR-09 | Every upload, replace, template change and user change is recorded in an audit log (who, what, when). 1.0 records only; the audit screen is 1.1. |
+| BR-10 | If the template has a date column, every row's date must fall inside the selected month (company timezone, BR-07). |
+| BR-11 | Once a template has at least one upload, its columns are locked (no add/remove/retype). KPIs, labels and thresholds stay editable; to change columns, create a new template. |
+| BR-12 | Changing a KPI threshold recalculates severity and alerts for all stored months of that KPI. |
+| BR-13 | A site is "missing" for a template and month only if it is active, assigned to the template, the month is complete, and it has no active upload. |
+| BR-14 | Deactivated users can't sign in; their past uploads and audit entries stay. |
 
 ## 7. Screens
 
@@ -129,6 +137,7 @@ Scenario: Re-upload replaces the month
 | S-06 | Users | list, invite, roles, site access |
 | S-07 | Reports | generate PDF (language, period, sites), past reports |
 | S-08 | Thresholds | per dataset KPI thresholds |
+| S-09 | Company settings | name AR/EN, logo, timezone |
 
 Text sketch of S-02:
 ```
@@ -154,11 +163,28 @@ Text sketch of S-02:
 - A client can log in with the demo account and get a PDF in under 1 minute without help.
 - Lighthouse performance ≥ 85 on the dashboard; test coverage ≥ 70 % on backend domain logic.
 
-## 10. Open questions (answer in Session 1)
-- Q-1: Should KPIs support formulas across two columns (e.g., heat index from temp + humidity) in 1.0, or 1.1?
-- Q-2: One company per deployment is enough for the demo. Confirm.
-- Q-3: Which chart library (Apache ECharts vs Chart.js)? See the architecture doc.
-- Q-4: Email provider for 1.1 (Resend free tier vs Brevo SMTP)?
+## 10. Decisions on the open questions (Session 1, 2026-12-05)
+- Q-1 ✅ KPI formulas across two columns → **1.1**. 1.0 KPIs are simple aggregates; formulas need an expression parser (high risk, low demo value).
+- Q-2 ✅ **One company per deployment**, confirmed. Multi-tenancy is P3's lesson.
+- Q-3 ✅ **Apache ECharts**: stronger time-series, built-in RTL; already in the architecture (ADR-006).
+- Q-4 ✅ **Brevo SMTP** (tentative, final in 1.1): plain SMTP via Spring Mail keeps us provider-neutral and testable with Mailpit.
+
+### MVP cut (what left 1.0 and why)
+| Moved to 1.1 | Why |
+|---|---|
+| Email user invites | Email is 1.1 and the demo can't send email (NFR-06); admin sets temporary passwords instead |
+| KPI formulas (Q-1) | Needs an expression parser; aggregates cover the demo |
+| Audit log screen | Data is recorded (BR-09); viewing it isn't part of the demo promise |
+| Stored "past reports" list | Needs file storage; on-demand PDF meets US-12 |
+
+### Risk ranking (riskiest first, de-risked by spikes)
+1. **F4 Upload & validation**: streaming parse, all-or-nothing, 50k rows < 10 s on free hosting → 10 MB test with `-Xmx384m` inside F4.
+2. **F6 PDF**: Arabic shaping + charts → 1-hour spike in Session 3.
+3. **F5 Dashboard**: < 2 s on JSONB rows (NFR-01) → JSONB vs typed columns measurement in Session 3 (ADR-004).
+4. **F1 Auth**: session cookie + CSRF with an SPA.
+5. F7, F3, F2: standard CRUD.
+
+Build order stays **F1 → F2 → F3 → F4 → F5 → F7 → F6** (each depends on the previous); spikes pull the risk forward.
 
 ## 11. How this helps you sell
 Use it in proposals for: "dashboard from Excel", "reports system", "data analysis web app", "monthly
