@@ -1,7 +1,7 @@
 # P1 — ReportHub · Architecture (with the reason for every choice)
 
-> Status: **Draft v0.1, to review in Session 2** and turn into ADRs. Versions: use the latest GA at setup time
-> and pin them in `CLAUDE.md`.
+> Status: **v0.2, reviewed in Session 2 (2026-12-05)**: ADR-001…007 written in `docs/adr/`, C4 diagrams added (§1.1),
+> threat model in `docs/threat-model.md`. Versions: use the latest GA at setup time and pin them in `CLAUDE.md`.
 
 ---
 
@@ -24,6 +24,41 @@ free hosting with a single container. Modules with clear boundaries give 90 % of
 **Why the SPA is served by Spring Boot (same origin):** no CORS, session cookies just work, and one container on
 free hosting. The trade-off is that frontend and backend deploy together, which is fine at this size (ADR-002).
 
+### 1.1 C4 diagrams
+
+**Level 1 — System context** (who uses ReportHub and what it talks to):
+
+```mermaid
+flowchart TB
+  admin["👤 Admin<br/>sets up sites, users, templates, thresholds"]
+  uploader["👤 Site uploader<br/>uploads the monthly Excel/CSV"]
+  viewer["👤 Manager / viewer<br/>reads dashboard, downloads PDF"]
+  rh["<b>ReportHub</b><br/>validates files, calculates KPIs,<br/>dashboard, alerts, PDF reports"]
+  mail["📧 Email provider (1.1)<br/>scheduled reports"]
+  admin --> rh
+  uploader --> rh
+  viewer --> rh
+  rh -. "SMTP (1.1)" .-> mail
+```
+
+**Level 2 — Containers** (what runs, and how the pieces connect):
+
+```mermaid
+flowchart LR
+  subgraph browser["User's browser"]
+    spa["Vue 3 SPA<br/>TypeScript, Pinia, ECharts, vue-i18n"]
+  end
+  subgraph host["One Docker container (Render) — ADR-002, ADR-007"]
+    app["Spring Boot app (Java 25)<br/>modules: identity, sites, datasets, ingestion,<br/>analytics, reporting, audit, shared<br/>also serves the built SPA"]
+  end
+  db[("PostgreSQL 17 (Neon)<br/>data, KPIs, alerts, audit,<br/>sessions (Spring Session JDBC)")]
+  mail["Email provider (1.1)"]
+  spa -- "HTTPS JSON + session cookie + CSRF token" --> app
+  app -- "serves index.html, JS, CSS" --> spa
+  app -- "JDBC (Flyway, JPA, JdbcClient)" --> db
+  app -. "SMTP (1.1)" .-> mail
+```
+
 ## 2. Technology choices
 
 | Layer | Technology (hint) | Why this one | What you'll learn |
@@ -36,7 +71,7 @@ free hosting. The trade-off is that frontend and backend deploy together, which 
 | Migrations | **Flyway** | Versioned schema, reproducible environments | Forward-only migrations, seed data |
 | Excel/CSV | **Apache POI (streaming `XSSF` event / `SXSSF`)** + **Apache Commons CSV** | Most mature Java Excel library; streaming avoids loading 10 MB into memory | Streaming parsing, validation pipeline |
 | PDF | **Thymeleaf HTML template → OpenHTMLtoPDF (maintained fork) + RTL support**; charts as SVG via **JFreeChart + JFreeSVG** | Templates are HTML/CSS (easy to style, bilingual); Arabic shaping via ICU4J | HTML-to-PDF, Arabic shaping, server-side charts (**spike in Session 3**) |
-| Security | **Spring Security**, session-based login (HttpOnly, SameSite=Lax cookie), CSRF token, BCrypt | Same-origin SPA → sessions are the simplest secure option; JWT comes in P3 | Security filter chain, method security `@PreAuthorize` |
+| Security | **Spring Security**, session-based login (HttpOnly, SameSite=Lax cookie), CSRF token, BCrypt; sessions stored in Postgres via **Spring Session JDBC** so they survive free-tier sleep and deploys (ADR-003) | Same-origin SPA → sessions are the simplest secure option; JWT comes in P3 | Security filter chain, method security `@PreAuthorize` |
 | API docs/contract | **OpenAPI 3.1** (`api/openapi.yaml`) + **springdoc** UI; TS client via **openapi-typescript** | Contract-first: frontend and backend agree before coding | Contract-first workflow |
 | Frontend | **Vue 3 + Vite + TypeScript**, Composition API, **Pinia**, **Vue Router** | Vue is your strongest frontend → you can focus on learning the SDLC loop | `<script setup>`, composables, Pinia stores |
 | UI kit | **PrimeVue** (DataTable, FileUpload, Calendar) + **Tailwind CSS 4** | Rich data tables and forms out of the box, RTL-capable | Theming, RTL layout |

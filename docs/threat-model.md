@@ -1,0 +1,45 @@
+# Threat model (STRIDE-light) — P1 ReportHub
+
+- **Date:** 2026-12-05 (Session 2) · re-check in Phase 6 with `/security-review`
+- **Scope:** Release 1.0. One company per deployment; public demo on free hosting.
+
+## What we protect
+| Asset | Why it matters |
+|---|---|
+| User accounts and sessions | Control who can upload and see data |
+| Uploaded rows and KPIs | Managers decide on these numbers; wrong data = wrong decisions |
+| Site access rules (BR-05) | An uploader must not touch other sites' data |
+| Audit log (BR-09) | Proves who changed what |
+| Server memory and CPU | ~512 MB container; one huge file could take the demo down |
+
+## Trust boundaries
+1. **Browser → Spring Boot app** (internet, HTTPS). Everything the browser sends is untrusted, including uploaded files.
+2. **App → PostgreSQL** (Neon, TLS with `sslmode=require`).
+3. **PDF output → reader's PDF viewer / Excel template → user's Excel.**
+
+## Threats (STRIDE) and mitigations
+| STRIDE | Threat | Mitigation | Where |
+|---|---|---|---|
+| **S**poofing | Password guessing on `/api/auth/login` | BCrypt; rate-limit failed logins per IP + email; generic "invalid credentials" message | F1, Phase 6 |
+| **S**poofing | Session hijack | HttpOnly + Secure + SameSite=Lax cookie; new session ID on login; 8 h timeout; sessions in DB so logout/deactivation is instant (BR-14) | ADR-003 |
+| **T**ampering | CSRF: another site triggers an upload with the user's cookie | Spring CSRF token required on every POST/PUT/DELETE | ADR-003 |
+| **T**ampering | SQL injection via filters or JSONB keys | Bind parameters only (JPA/JdbcClient); column names come from the template, never from the request | F4, F5 |
+| **T**ampering | Uploader changes another site's data by editing `siteId` | Server checks role + site assignment on every endpoint (BR-05); tests for each role | All features |
+| **R**epudiation | "I didn't replace that file" | Audit log: who, what, when for upload, replace, template and user changes (BR-09); old versions kept (BR-01) | F4, audit |
+| **I**nformation disclosure | Viewer sees unassigned sites via the dashboard or PDF API | Same site filter applied in the query, not only in the UI (BR-05) | F5, F6 |
+| **I**nformation disclosure | Secrets or personal data in logs or git | Env vars + hosting secrets; `.gitignore`; never log passwords, tokens, file contents (CLAUDE.md) | All |
+| **I**nformation disclosure | Stack traces in error responses | problem+json with stable `code`, no stack traces in prod | shared |
+| **D**enial of service | 10 MB "zip bomb" `.xlsx` or 1M-row file exhausts memory | 10 MB / 50,000-row limits (BR-02) checked while streaming; POI streaming API; POI zip-bomb protection kept on; upload size limit in Spring config | F4 |
+| **D**enial of service | Many PDF requests block the app | One PDF at a time per user; render time limit | F6 |
+| **E**levation of privilege | Uploader calls admin endpoints directly | `@PreAuthorize` role checks on server; deny by default; tests per role | F1 + all |
+| **T**ampering (output) | **Formula injection**: a cell like `=HYPERLINK(...)` in exported Excel runs in the admin's Excel | Text values starting with `= + - @` are stored as text and escaped in any Excel export | F3, F4 |
+| **T**ampering (output) | HTML/script in a value appears in the PDF or dashboard | Vue escapes by default (no `v-html`); Thymeleaf escapes by default (`th:text`, never `th:utext`) | F5, F6 |
+
+## Demo-specific rules (NFR-06)
+- Demo users can't change passwords or create admins; data resets nightly from seed.
+- No real emails sent from the demo.
+
+## Top 3 risks to test first
+1. Site access (BR-05) on every endpoint → role-by-role integration tests.
+2. Upload limits and memory (DoS) → 10 MB file test with `-Xmx384m` in F4.
+3. CSRF + session settings → checked in F1 with a test that a POST without the token fails.

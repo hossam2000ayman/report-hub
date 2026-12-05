@@ -22,3 +22,14 @@ One entry per session (template in `../../00-ai-native-sdlc-tutor-roadmap.md` §
 - Decisions / ADRs: Q-1 formulas → 1.1 · Q-2 one company · Q-3 ECharts · Q-4 Brevo SMTP (tentative).
 - Problems + how solved: push to GitHub blocked by the auto-mode safety check → push run manually.
 - Next session: Session 2 — Architect (7 ADRs, C4 diagrams, threat model).
+
+## Session 2 — 2026-12-05 — Architect
+- Goal: know why every technology is there.
+- Done: ADR-001…007 (Proposed); C4 context + container diagrams in the architecture doc (§1.1);
+  STRIDE-light threat model (docs/threat-model.md); challenged in-memory sessions.
+- I learned (tech): same origin and cookies; CSRF; Arabic shaping in PDFs; why free-tier sleep matters for sessions.
+- I learned (AI-SDLC): ADRs record options and reasons, not just the choice; decisions can conflict across ADRs.
+- Decisions / ADRs: sessions stored in Postgres via Spring Session JDBC (ADR-003 challenge: Render sleep would
+  sign users out, breaking US-02). ADR-004 and ADR-005 wait for Session 3 measurement/spike.
+- Problems + how solved: —
+- Next session: Session 3 — Design (ER diagram, openapi.yaml, error codes, Arabic PDF spike, JSONB duel, test strategy).

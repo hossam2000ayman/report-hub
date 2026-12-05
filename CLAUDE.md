@@ -73,7 +73,7 @@ docker compose -f infra/docker-compose.yml up -d
 - Layers per module: `api` → `application` → `domain` ← `infra`. Business rules (validation, KPI math, severity) are pure functions in `domain` with unit tests.
 - Base package: `dev.hossam.reporthub`.
 - Errors: RFC 9457 `application/problem+json` with a stable `code`.
-- Auth: Spring Security session cookie (HttpOnly, SameSite=Lax) + CSRF; authorization checked on the server for every endpoint (BR-05).
+- Auth: Spring Security session cookie (HttpOnly, SameSite=Lax) + CSRF; sessions stored in Postgres (Spring Session JDBC, ADR-003); authorization checked on the server for every endpoint (BR-05).
 - Excel parsing must stream (POI event/SAX API); never load a whole workbook into memory.
 - All user-facing text in i18n files (`ar`, `en`); layouts use CSS logical properties so RTL works.
 
