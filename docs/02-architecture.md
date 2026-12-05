@@ -106,7 +106,10 @@ rules like validation and threshold severity) ← `infra` (repositories, POI par
 **Rule:** modules talk via `application` services or events, never via each other's repositories. Verify it with
 **Spring Modulith**'s `ApplicationModules.verify()` test. Learning bonus: Modulith documents modules automatically.
 
-## 4. Data model (sketch, finalize in Session 3)
+## 4. Data model (sketch; final version in `docs/data-model.md`, Session 3)
+
+> Session 3 changes: no separate `alert` table (alerts = `kpi_value` with severity ≠ OK), `kpi_threshold` 1:1 per KPI,
+> `template_site` for BR-13, `company_settings`, Spring Session tables. See `docs/data-model.md`.
 
 ```mermaid
 erDiagram

@@ -33,3 +33,16 @@ One entry per session (template in `../../00-ai-native-sdlc-tutor-roadmap.md` §
   sign users out, breaking US-02). ADR-004 and ADR-005 wait for Session 3 measurement/spike.
 - Problems + how solved: —
 - Next session: Session 3 — Design (ER diagram, openapi.yaml, error codes, Arabic PDF spike, JSONB duel, test strategy).
+
+## Session 3 (Part A) — 2026-12-05 — Design: data + API contract
+- Goal: data model and API contract agreed before any feature code.
+- Done: docs/data-model.md (ER diagram, rules in the DB, migration plan V1…V6, seed plan); api/openapi.yaml
+  (27 operations, refs checked); docs/api-conventions.md (problem+json, 17 error codes, row error codes, paging);
+  docs/test-strategy.md (levels, rules, risk → test map). ADR-001…003, 006, 007 accepted.
+- I learned (tech): partial unique index for BR-01; why Flyway versions follow creation order; contract-first.
+- I learned (AI-SDLC): verify generated artifacts with a check (refs, ids) instead of trusting them.
+- Decisions: no alert table (alert = kpi_value severity ≠ OK); kpi_value holds only the active upload's KPIs;
+  one threshold per KPI with direction; template_site for BR-13; no DELETE endpoints (deactivate instead).
+- Problems + how solved: migration numbering bug (audit log V6 created before V4) → renumbered by creation order.
+  npx Redocly lint blocked by auto mode → light Node ref check now; full lint added as a dev dependency in T0.
+- Next: Session 3 Part B — Arabic PDF spike (ADR-005) and JSONB measurement (ADR-004).

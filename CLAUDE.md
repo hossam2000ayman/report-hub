@@ -31,6 +31,10 @@ Later projects raise the level (P2 more hands-on, P3–P4 reviewer mode and dril
 | Decisions                                               | `docs/adr/` (template `000-template.md`)                |
 | Feature specs (one per feature, before code)            | `docs/specs/` (template `_template.md`)                 |
 | API contract (source of truth)                          | `api/openapi.yaml`                                        |
+| API rules: errors, codes, paging, dates                 | `docs/api-conventions.md`                                 |
+| Tables, rules in the DB, migration plan                 | `docs/data-model.md`                                      |
+| What is tested where                                    | `docs/test-strategy.md`                                   |
+| Security threats and mitigations                        | `docs/threat-model.md`                                    |
 | Backlog                                                 | `docs/backlog.md`                                         |
 | Session history                                         | `docs/session-log.md`                                     |
 | Portfolio roadmap and tutor phases                      | `../README.md`, `../00-ai-native-sdlc-tutor-roadmap.md` |

@@ -1,0 +1,920 @@
+openapi: 3.1.0
+info:
+  title: ReportHub API
+  version: 0.1.0
+  description: |
+    Release 1.0 contract (Session 3). Conventions: docs/api-conventions.md.
+    Auth: session cookie + CSRF header on every POST/PUT (ADR-003). Errors: RFC 9457 problem+json with a stable `code`.
+servers:
+  - url: /api
+tags:
+  - name: auth
+  - name: company
+  - name: users
+  - name: sites
+  - name: templates
+  - name: thresholds
+  - name: uploads
+  - name: dashboard
+  - name: reports
+
+security:
+  - session: []
+
+paths:
+  # ---------------- auth (F1) ----------------
+  /auth/login:
+    post:
+      tags: [auth]
+      operationId: login
+      summary: Sign in with email and password (US-02)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoginRequest' }
+      responses:
+        '200':
+          description: Signed in; session cookie set
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Me' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { $ref: '#/components/responses/Problem' }
+  /auth/logout:
+    post:
+      tags: [auth]
+      operationId: logout
+      summary: Sign out and delete the session
+      responses:
+        '204': { description: Signed out }
+  /me:
+    get:
+      tags: [auth]
+      operationId: getMe
+      summary: Current user, role and assigned sites
+      responses:
+        '200':
+          description: Current user
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Me' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /me/password:
+    put:
+      tags: [auth]
+      operationId: changeMyPassword
+      summary: Change own password (required after a temporary password)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ChangePasswordRequest' }
+      responses:
+        '204': { description: Password changed }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  # ---------------- company (F2, US-17) ----------------
+  /company:
+    get:
+      tags: [company]
+      operationId: getCompany
+      responses:
+        '200':
+          description: Company settings
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Company' }
+    put:
+      tags: [company]
+      operationId: updateCompany
+      summary: Admin only
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CompanyUpdate' }
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Company' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /company/logo:
+    get:
+      tags: [company]
+      operationId: getCompanyLogo
+      responses:
+        '200':
+          description: Logo image
+          content:
+            image/png: { schema: { type: string, format: binary } }
+            image/jpeg: { schema: { type: string, format: binary } }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [company]
+      operationId: uploadCompanyLogo
+      summary: Admin only; PNG or JPEG, max 1 MB
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        '204': { description: Logo saved }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '413': { $ref: '#/components/responses/Problem' }
+        '415': { $ref: '#/components/responses/Problem' }
+
+  # ---------------- users (F1, US-01, US-16) ----------------
+  /users:
+    get:
+      tags: [users]
+      operationId: listUsers
+      summary: Admin only
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+        - $ref: '#/components/parameters/Sort'
+      responses:
+        '200':
+          description: Page of users
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserPage' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [users]
+      operationId: createUser
+      summary: Admin creates a user with a temporary password (US-01)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UserCreate' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /users/{userId}:
+    parameters:
+      - $ref: '#/components/parameters/UserId'
+    put:
+      tags: [users]
+      operationId: updateUser
+      summary: Change role, sites, name or active flag (US-16, BR-14)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UserUpdate' }
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /users/{userId}/reset-password:
+    parameters:
+      - $ref: '#/components/parameters/UserId'
+    post:
+      tags: [users]
+      operationId: resetUserPassword
+      summary: Admin sets a new temporary password (US-16)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [temporaryPassword]
+              properties:
+                temporaryPassword: { type: string, minLength: 10, maxLength: 128 }
+      responses:
+        '204': { description: Password reset; user must change it at next sign-in }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  # ---------------- sites (F2, US-03) ----------------
+  /sites:
+    get:
+      tags: [sites]
+      operationId: listSites
+      summary: Admins see all; others see assigned sites only (BR-05)
+      parameters:
+        - name: active
+          in: query
+          schema: { type: boolean }
+      responses:
+        '200':
+          description: Sites
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Site' }
+    post:
+      tags: [sites]
+      operationId: createSite
+      summary: Admin only
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SiteInput' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Site' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /sites/{siteId}:
+    parameters:
+      - $ref: '#/components/parameters/SiteId'
+    put:
+      tags: [sites]
+      operationId: updateSite
+      summary: Admin only; set active=false to deactivate (BR-08)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SiteInput' }
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Site' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  # ---------------- templates (F3, US-04, US-05) ----------------
+  /templates:
+    get:
+      tags: [templates]
+      operationId: listTemplates
+      responses:
+        '200':
+          description: Templates (summary)
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/TemplateSummary' }
+    post:
+      tags: [templates]
+      operationId: createTemplate
+      summary: Admin only
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TemplateInput' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Template' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /templates/{templateId}:
+    parameters:
+      - $ref: '#/components/parameters/TemplateId'
+    get:
+      tags: [templates]
+      operationId: getTemplate
+      responses:
+        '200':
+          description: Template with columns, KPIs and assigned sites
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Template' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [templates]
+      operationId: updateTemplate
+      summary: Admin only; column changes refused once uploads exist (BR-11)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TemplateInput' }
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Template' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /templates/{templateId}/excel-template:
+    parameters:
+      - $ref: '#/components/parameters/TemplateId'
+    get:
+      tags: [templates]
+      operationId: downloadExcelTemplate
+      summary: Empty .xlsx with the template's headers (US-05)
+      parameters:
+        - $ref: '#/components/parameters/Lang'
+      responses:
+        '200':
+          description: Excel file
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: { type: string, format: binary }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  # ---------------- thresholds (F7, US-13) ----------------
+  /thresholds:
+    get:
+      tags: [thresholds]
+      operationId: listThresholds
+      parameters:
+        - name: templateId
+          in: query
+          required: true
+          schema: { type: integer, format: int64 }
+      responses:
+        '200':
+          description: One entry per KPI of the template (threshold may be null)
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/KpiThreshold' }
+  /thresholds/{kpiId}:
+    parameters:
+      - name: kpiId
+        in: path
+        required: true
+        schema: { type: integer, format: int64 }
+    put:
+      tags: [thresholds]
+      operationId: setThreshold
+      summary: Admin only; recalculates severity for all stored months (BR-12)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ThresholdInput' }
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/KpiThreshold' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  # ---------------- uploads (F4, US-06..US-08) ----------------
+  /uploads:
+    post:
+      tags: [uploads]
+      operationId: createUpload
+      summary: Upload one file for one site, template and month; all-or-nothing (BR-02)
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, siteId, templateId, month]
+              properties:
+                file: { type: string, format: binary, description: '.xlsx or .csv, max 10 MB' }
+                siteId: { type: integer, format: int64 }
+                templateId: { type: integer, format: int64 }
+                month: { $ref: '#/components/schemas/Month' }
+      responses:
+        '201':
+          description: Accepted; replaces any active upload for the same month (BR-01)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UploadResult' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/Problem' }
+        '415': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/UploadValidationFailed' }
+    get:
+      tags: [uploads]
+      operationId: listUploads
+      summary: Active uploads visible to the user (BR-05)
+      parameters:
+        - { name: siteId, in: query, schema: { type: integer, format: int64 } }
+        - { name: templateId, in: query, schema: { type: integer, format: int64 } }
+        - { name: month, in: query, schema: { $ref: '#/components/schemas/Month' } }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+        - $ref: '#/components/parameters/Sort'
+      responses:
+        '200':
+          description: Page of uploads
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UploadPage' }
+  /uploads/{uploadId}/history:
+    parameters:
+      - name: uploadId
+        in: path
+        required: true
+        schema: { type: integer, format: int64 }
+    get:
+      tags: [uploads]
+      operationId: getUploadHistory
+      summary: All versions for the same site, template and month, newest first (US-08)
+      responses:
+        '200':
+          description: Versions
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Upload' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  # ---------------- dashboard (F5, F7) ----------------
+  /dashboard:
+    get:
+      tags: [dashboard]
+      operationId: getDashboard
+      summary: KPIs, trend, site comparison, alerts and missing uploads (US-09..US-11, US-14)
+      parameters:
+        - { name: templateId, in: query, required: true, schema: { type: integer, format: int64 } }
+        - { name: from, in: query, required: true, schema: { $ref: '#/components/schemas/Month' } }
+        - { name: to, in: query, required: true, schema: { $ref: '#/components/schemas/Month' } }
+        - name: siteIds
+          in: query
+          description: Empty = all sites visible to the user
+          style: form
+          explode: false
+          schema:
+            type: array
+            items: { type: integer, format: int64 }
+      responses:
+        '200':
+          description: Dashboard data
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Dashboard' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  # ---------------- reports (F6, US-12) ----------------
+  /reports:
+    post:
+      tags: [reports]
+      operationId: generateReport
+      summary: Generate a PDF on demand (not stored in 1.0)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReportRequest' }
+      responses:
+        '200':
+          description: PDF file
+          content:
+            application/pdf:
+              schema: { type: string, format: binary }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: SESSION
+      description: Spring Session cookie. POST/PUT also need the X-XSRF-TOKEN header (value of the XSRF-TOKEN cookie).
+
+  parameters:
+    Page: { name: page, in: query, schema: { type: integer, minimum: 0, default: 0 } }
+    Size: { name: size, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+    Sort: { name: sort, in: query, description: 'field,asc|desc', schema: { type: string } }
+    Lang: { name: lang, in: query, schema: { $ref: '#/components/schemas/Lang' } }
+    UserId: { name: userId, in: path, required: true, schema: { type: integer, format: int64 } }
+    SiteId: { name: siteId, in: path, required: true, schema: { type: integer, format: int64 } }
+    TemplateId: { name: templateId, in: path, required: true, schema: { type: integer, format: int64 } }
+
+  responses:
+    Problem:
+      description: Error
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    ValidationFailed:
+      description: Request invalid (VALIDATION_FAILED)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Unauthorized:
+      description: NOT_AUTHENTICATED or BAD_CREDENTIALS
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Forbidden:
+      description: ACCESS_DENIED, SITE_NOT_ASSIGNED, CSRF_INVALID or PASSWORD_CHANGE_REQUIRED
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    NotFound:
+      description: NOT_FOUND
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Conflict:
+      description: DUPLICATE, TEMPLATE_LOCKED or SITE_INACTIVE
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    UploadValidationFailed:
+      description: UPLOAD_VALIDATION_FAILED; errors[] lists every row error; nothing saved (BR-02)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+
+  schemas:
+    # ---- shared ----
+    Month:
+      type: string
+      pattern: '^\d{4}-(0[1-9]|1[0-2])$'
+      examples: ['2026-10']
+    Lang:
+      type: string
+      enum: [en, ar]
+    Role:
+      type: string
+      enum: [ADMIN, UPLOADER, VIEWER]
+    Severity:
+      type: string
+      enum: [OK, WARNING, CRITICAL]
+    Problem:
+      type: object
+      required: [type, title, status, code]
+      properties:
+        type: { type: string, format: uri }
+        title: { type: string }
+        status: { type: integer }
+        code:
+          type: string
+          description: Stable error code (docs/api-conventions.md)
+          examples: [UPLOAD_VALIDATION_FAILED]
+        detail: { type: string }
+        instance: { type: string }
+        errors:
+          type: array
+          items: { $ref: '#/components/schemas/FieldError' }
+    FieldError:
+      type: object
+      required: [code, message]
+      properties:
+        row: { type: integer, description: 'File row number (uploads only)' }
+        column: { type: string, description: 'Column header or request field' }
+        code: { type: string, examples: [NOT_A_NUMBER] }
+        message: { type: string }
+
+    # ---- auth & users ----
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email, maxLength: 254 }
+        password: { type: string, maxLength: 128 }
+    ChangePasswordRequest:
+      type: object
+      required: [currentPassword, newPassword]
+      properties:
+        currentPassword: { type: string, maxLength: 128 }
+        newPassword: { type: string, minLength: 10, maxLength: 128 }
+    Me:
+      type: object
+      required: [id, email, displayName, role, mustChangePassword, siteIds]
+      properties:
+        id: { type: integer, format: int64 }
+        email: { type: string }
+        displayName: { type: string }
+        role: { $ref: '#/components/schemas/Role' }
+        mustChangePassword: { type: boolean }
+        siteIds:
+          type: array
+          description: Assigned sites (empty for ADMIN = all)
+          items: { type: integer, format: int64 }
+    User:
+      type: object
+      required: [id, email, displayName, role, active, siteIds, createdAt]
+      properties:
+        id: { type: integer, format: int64 }
+        email: { type: string }
+        displayName: { type: string }
+        role: { $ref: '#/components/schemas/Role' }
+        active: { type: boolean }
+        siteIds:
+          type: array
+          items: { type: integer, format: int64 }
+        createdAt: { type: string, format: date-time }
+    UserCreate:
+      type: object
+      required: [email, displayName, role, temporaryPassword, siteIds]
+      properties:
+        email: { type: string, format: email, maxLength: 254 }
+        displayName: { type: string, minLength: 1, maxLength: 100 }
+        role: { $ref: '#/components/schemas/Role' }
+        temporaryPassword: { type: string, minLength: 10, maxLength: 128 }
+        siteIds:
+          type: array
+          items: { type: integer, format: int64 }
+    UserUpdate:
+      type: object
+      required: [displayName, role, active, siteIds]
+      properties:
+        displayName: { type: string, minLength: 1, maxLength: 100 }
+        role: { $ref: '#/components/schemas/Role' }
+        active: { type: boolean }
+        siteIds:
+          type: array
+          items: { type: integer, format: int64 }
+    UserPage:
+      type: object
+      required: [items, page, size, totalItems]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/User' }
+        page: { type: integer }
+        size: { type: integer }
+        totalItems: { type: integer, format: int64 }
+
+    # ---- company & sites ----
+    Company:
+      type: object
+      required: [nameEn, nameAr, timezone, hasLogo]
+      properties:
+        nameEn: { type: string }
+        nameAr: { type: string }
+        timezone: { type: string, examples: [Africa/Cairo] }
+        hasLogo: { type: boolean }
+    CompanyUpdate:
+      type: object
+      required: [nameEn, nameAr, timezone]
+      properties:
+        nameEn: { type: string, minLength: 1, maxLength: 120 }
+        nameAr: { type: string, minLength: 1, maxLength: 120 }
+        timezone: { type: string, description: IANA zone id }
+    Site:
+      type: object
+      required: [id, code, nameEn, nameAr, active]
+      properties:
+        id: { type: integer, format: int64 }
+        code: { type: string }
+        nameEn: { type: string }
+        nameAr: { type: string }
+        city: { type: string }
+        active: { type: boolean }
+    SiteInput:
+      type: object
+      required: [code, nameEn, nameAr, active]
+      properties:
+        code: { type: string, pattern: '^[A-Z0-9-]{2,20}$', examples: [WH-03] }
+        nameEn: { type: string, minLength: 1, maxLength: 120 }
+        nameAr: { type: string, minLength: 1, maxLength: 120 }
+        city: { type: string, maxLength: 80 }
+        active: { type: boolean }
+
+    # ---- templates & KPIs ----
+    ColumnType:
+      type: string
+      enum: [NUMBER, DATE, TEXT]
+    Aggregation:
+      type: string
+      enum: [AVG, MIN, MAX, SUM, COUNT, PCT_OUTSIDE]
+    CompareOp:
+      type: string
+      enum: [GT, GTE, LT, LTE]
+    TemplateColumn:
+      type: object
+      required: [key, headerEn, headerAr, type, required]
+      properties:
+        id: { type: integer, format: int64, description: 'Omit for new columns' }
+        key: { type: string, pattern: '^[a-z][a-z0-9_]{0,39}$', examples: [temperature_c] }
+        headerEn: { type: string, maxLength: 80 }
+        headerAr: { type: string, maxLength: 80 }
+        type: { $ref: '#/components/schemas/ColumnType' }
+        required: { type: boolean }
+        unit: { type: string, maxLength: 20 }
+        min: { type: number }
+        max: { type: number }
+    KpiDefinition:
+      type: object
+      required: [code, nameEn, nameAr, aggregation, columnKey]
+      properties:
+        id: { type: integer, format: int64, description: 'Omit for new KPIs' }
+        code: { type: string, pattern: '^[a-z][a-z0-9_]{0,39}$', examples: [avg_temp] }
+        nameEn: { type: string, maxLength: 80 }
+        nameAr: { type: string, maxLength: 80 }
+        aggregation: { $ref: '#/components/schemas/Aggregation' }
+        columnKey: { type: string }
+        rowLimitOp: { $ref: '#/components/schemas/CompareOp' }
+        rowLimitValue: { type: number, description: 'Required when aggregation = PCT_OUTSIDE' }
+        unit: { type: string, maxLength: 20 }
+    TemplateSummary:
+      type: object
+      required: [id, nameEn, nameAr, locked]
+      properties:
+        id: { type: integer, format: int64 }
+        nameEn: { type: string }
+        nameAr: { type: string }
+        locked: { type: boolean, description: 'true once the template has uploads (BR-11)' }
+    TemplateInput:
+      type: object
+      required: [nameEn, nameAr, columns, kpis, siteIds]
+      properties:
+        nameEn: { type: string, minLength: 1, maxLength: 120 }
+        nameAr: { type: string, minLength: 1, maxLength: 120 }
+        columns:
+          type: array
+          minItems: 1
+          items: { $ref: '#/components/schemas/TemplateColumn' }
+        kpis:
+          type: array
+          items: { $ref: '#/components/schemas/KpiDefinition' }
+        siteIds:
+          type: array
+          description: Sites expected to upload this template (BR-13)
+          items: { type: integer, format: int64 }
+    Template:
+      allOf:
+        - $ref: '#/components/schemas/TemplateSummary'
+        - type: object
+          required: [columns, kpis, siteIds]
+          properties:
+            columns:
+              type: array
+              items: { $ref: '#/components/schemas/TemplateColumn' }
+            kpis:
+              type: array
+              items: { $ref: '#/components/schemas/KpiDefinition' }
+            siteIds:
+              type: array
+              items: { type: integer, format: int64 }
+
+    # ---- thresholds ----
+    ThresholdInput:
+      type: object
+      required: [direction, warningValue, criticalValue]
+      properties:
+        direction: { type: string, enum: [ABOVE, BELOW] }
+        warningValue: { type: number }
+        criticalValue: { type: number }
+    KpiThreshold:
+      type: object
+      required: [kpiId, kpiCode, nameEn, nameAr]
+      properties:
+        kpiId: { type: integer, format: int64 }
+        kpiCode: { type: string }
+        nameEn: { type: string }
+        nameAr: { type: string }
+        threshold:
+          oneOf:
+            - $ref: '#/components/schemas/ThresholdInput'
+            - type: 'null'
+
+    # ---- uploads ----
+    Upload:
+      type: object
+      required: [id, siteId, templateId, month, version, status, fileName, rowCount, uploadedBy, uploadedAt]
+      properties:
+        id: { type: integer, format: int64 }
+        siteId: { type: integer, format: int64 }
+        templateId: { type: integer, format: int64 }
+        month: { $ref: '#/components/schemas/Month' }
+        version: { type: integer }
+        status: { type: string, enum: [ACTIVE, SUPERSEDED] }
+        fileName: { type: string }
+        rowCount: { type: integer }
+        uploadedBy: { type: string, description: Display name }
+        uploadedAt: { type: string, format: date-time }
+    UploadResult:
+      type: object
+      required: [upload, replacedPrevious, alerts]
+      properties:
+        upload: { $ref: '#/components/schemas/Upload' }
+        replacedPrevious: { type: boolean }
+        alerts:
+          type: array
+          items: { $ref: '#/components/schemas/Alert' }
+    UploadPage:
+      type: object
+      required: [items, page, size, totalItems]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Upload' }
+        page: { type: integer }
+        size: { type: integer }
+        totalItems: { type: integer, format: int64 }
+
+    # ---- dashboard ----
+    KpiCard:
+      type: object
+      required: [kpiId, kpiCode, nameEn, nameAr, severity]
+      properties:
+        kpiId: { type: integer, format: int64 }
+        kpiCode: { type: string }
+        nameEn: { type: string }
+        nameAr: { type: string }
+        unit: { type: string }
+        value: { type: ['number', 'null'], description: 'Across the chosen sites and period; null if no data' }
+        severity: { $ref: '#/components/schemas/Severity' }
+    TrendPoint:
+      type: object
+      required: [kpiId, month, value]
+      properties:
+        kpiId: { type: integer, format: int64 }
+        month: { $ref: '#/components/schemas/Month' }
+        value: { type: number }
+    SiteValue:
+      type: object
+      required: [kpiId, siteId, value, severity]
+      properties:
+        kpiId: { type: integer, format: int64 }
+        siteId: { type: integer, format: int64 }
+        value: { type: number }
+        severity: { $ref: '#/components/schemas/Severity' }
+    Alert:
+      type: object
+      required: [kpiId, kpiCode, siteId, month, value, severity]
+      properties:
+        kpiId: { type: integer, format: int64 }
+        kpiCode: { type: string }
+        siteId: { type: integer, format: int64 }
+        month: { $ref: '#/components/schemas/Month' }
+        value: { type: number }
+        severity: { type: string, enum: [WARNING, CRITICAL] }
+    Dashboard:
+      type: object
+      required: [kpis, trend, bySite, alerts, missing]
+      properties:
+        kpis:
+          type: array
+          items: { $ref: '#/components/schemas/KpiCard' }
+        trend:
+          type: array
+          items: { $ref: '#/components/schemas/TrendPoint' }
+        bySite:
+          type: array
+          items: { $ref: '#/components/schemas/SiteValue' }
+        alerts:
+          type: array
+          items: { $ref: '#/components/schemas/Alert' }
+        missing:
+          type: object
+          required: [month, siteIds]
+          description: Last complete month in the period and the assigned sites with no active upload (BR-13)
+          properties:
+            month: { $ref: '#/components/schemas/Month' }
+            siteIds:
+              type: array
+              items: { type: integer, format: int64 }
+
+    # ---- reports ----
+    ReportRequest:
+      type: object
+      required: [templateId, from, to, lang]
+      properties:
+        templateId: { type: integer, format: int64 }
+        from: { $ref: '#/components/schemas/Month' }
+        to: { $ref: '#/components/schemas/Month' }
+        siteIds:
+          type: array
+          description: Empty = all sites visible to the user
+          items: { type: integer, format: int64 }
+        lang: { $ref: '#/components/schemas/Lang' }
