@@ -59,3 +59,16 @@ One entry per session (template in `../../00-ai-native-sdlc-tutor-roadmap.md` §
 - Problems + how solved: Maven Central TLS handshake failure → retry worked; SVG fix regex missed (single quotes)
   → inspected the real SVG output, fixed.
 - Next session: Session 4 — Plan (backlog with estimates, slash commands, T0 walking skeleton).
+
+## Session 4 — 2026-12-05 — Plan
+- Goal: a backlog I can execute one PR at a time.
+- Done: docs/backlog.md (T0 + F1–F7 split into 27 tasks ≤ 1 PR, estimates, Definition of Done, honest timeline);
+  .claude/commands/ (spec, plan-feature, implement, review, session-end) adapted to easy mode;
+  docs/specs/T0-walking-skeleton.md (Draft).
+- I learned (tech): what a walking skeleton proves; one deployable via multi-stage Docker.
+- I learned (AI-SDLC): vertical slices and small PRs; saved prompts (slash commands) make the loop repeatable;
+  estimates before building make planning honest.
+- Decisions: build order T0 → F1 → F2 → F3 → F4 → F5 → F7 → F6; total estimate 156 h (~13–16 weeks at 10–12 h/week)
+  vs the 3–4 weeks in the portfolio README → timeline decision pending.
+- Problems + how solved: —
+- Next session: approve the T0 spec + timeline, then build T0.1 (first code).

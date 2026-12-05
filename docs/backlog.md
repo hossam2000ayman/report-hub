@@ -1,0 +1,110 @@
+# Backlog — P1 ReportHub (Release 1.0)
+
+- **Date:** 2026-12-05 (Session 4) · Source: business doc v0.2, ADR-001…007, data-model, openapi.yaml
+- Each task = **one branch + one PR, < 400 lines**, named `feat/<task-id>-<short-name>`.
+- Estimates are made **before** building; log **actuals** when each PR merges (senior habit: planning honesty).
+- Order: dependencies first (F1 → F2 → F3 → F4), then F5 → F7 → F6. Risky parts get spikes/tests early.
+
+## Definition of Done (every task)
+1. Spec approved (feature's first task) and plan approved before code.
+2. Tests written first; names carry IDs (`BR02_…`, `US08_…`); all tests green.
+3. Spotless / ESLint / Prettier clean; Modulith verify passes.
+4. `api/openapi.yaml` updated first if the API changed; TS client regenerated.
+5. Walked through the diff with the review checklist (`../02-senior-growth-track.md` §5).
+6. App runs locally and the change is checked in the browser in **Arabic and English** (UI tasks).
+7. PR description links F/US/BR IDs; CI green; merged by me.
+8. Docs updated: spec status, this backlog (actual hours), session log; ADR if a decision changed.
+
+## T0 — Walking skeleton (first code) · spec: `docs/specs/T0-walking-skeleton.md`
+
+| ID | Task | Est (h) | Actual | Status |
+|---|---|---:|---:|---|
+| T0.1 | Backend scaffold: Gradle Kotlin DSL + version catalog, Spring Boot 4 app, Actuator health, Flyway + PostgreSQL, Spotless, Modulith verify test, Testcontainers context test, `infra/docker-compose.yml` | 4 | | ☐ |
+| T0.2 | Frontend scaffold: Vite + Vue 3 + TS strict, Pinia, Router, vue-i18n (ar/en + `dir` switch), ESLint + Prettier, Vitest, openapi-typescript client generation + contract lint; home page shows backend health | 4 | | ☐ |
+| T0.3 | One deployable: frontend built into the Boot jar, SPA route fallback, multi-stage `Dockerfile`, `docker compose up` runs app + DB | 3 | | ☐ |
+| T0.4 | CI: GitHub Actions on PR — backend build/test, frontend lint/test/build, contract lint, Docker build | 2 | | ☐ |
+
+## F1 — Sign in & users (US-01, US-02, US-16 · BR-05, BR-09, BR-14)
+
+| ID | Task | Est (h) | Actual | Status |
+|---|---|---:|---:|---|
+| F1.1 | Migrations V1–V3; user domain; BCrypt; login / logout / `GET /me` with Spring Session JDBC (8 h), CSRF cookie-to-header; problem+json error handler (`shared`) | 6 | | ☐ |
+| F1.2 | Role matrix (deny by default, `@PreAuthorize`), `PASSWORD_CHANGE_REQUIRED` + `PUT /me/password`, login rate limit (`TOO_MANY_ATTEMPTS`); role-by-endpoint tests | 5 | | ☐ |
+| F1.3 | Users admin API (list paged / create / update / reset password), deactivate ends sessions (BR-14), audit entries (BR-09) | 5 | | ☐ |
+| F1.4 | Frontend: S-01 sign-in, auth store, route guards, change-password page, AR/EN switch, app shell (RTL layout) | 6 | | ☐ |
+| F1.5 | Frontend: S-06 users list, create/edit dialog, role + site assignment | 5 | | ☐ |
+
+## F2 — Sites & company settings (US-03, US-17 · BR-05, BR-08)
+
+| ID | Task | Est (h) | Actual | Status |
+|---|---|---:|---:|---|
+| F2.1 | Sites API (list filtered by access BR-05, create, update/deactivate BR-08), `DUPLICATE` code | 4 | | ☐ |
+| F2.2 | Company settings API + logo upload (PNG/JPEG ≤ 1 MB) | 3 | | ☐ |
+| F2.3 | Frontend: S-05 sites, S-09 company settings | 5 | | ☐ |
+
+## F3 — Dataset templates (US-04, US-05 · BR-11, BR-13)
+
+| ID | Task | Est (h) | Actual | Status |
+|---|---|---:|---:|---|
+| F3.1 | Migration V4; template domain (columns, KPIs, row limits, assigned sites) + definition validation; templates API; column lock `TEMPLATE_LOCKED` (BR-11) | 6 | | ☐ |
+| F3.2 | Download empty Excel template, AR/EN headers (US-05), streaming writer (SXSSF) | 3 | | ☐ |
+| F3.3 | Frontend: S-04 templates list + editor (columns, KPIs, sites), locked state | 7 | | ☐ |
+
+## F4 — Upload & validation (US-06…US-08 · BR-01…BR-04, BR-08, BR-10) — **risk #1**
+
+| ID | Task | Est (h) | Actual | Status |
+|---|---|---:|---:|---|
+| F4.1 | Pure domain validators: header matching AR/EN (BR-03), row rules (types, required, min/max, BR-10 dates in month), collect **all** errors; unit tests only | 6 | | ☐ |
+| F4.2 | Streaming parsers: POI SAX for `.xlsx` (first sheet), Commons CSV (UTF-8 ± BOM); limits 10 MB / 50k rows; zip-bomb guard; **10 MB file with `-Xmx384m` test** | 7 | | ☐ |
+| F4.3 | Migrations V5–V6; upload use case in one transaction: supersede old (BR-01), batch insert rows (JdbcClient), KPI calculation (domain), severity, audit; `POST /api/uploads` (201 / 422) | 7 | | ☐ |
+| F4.4 | Uploads list (paged) + history API (US-08) | 3 | | ☐ |
+| F4.5 | Frontend: S-03 upload (site/template/month, drag-drop, progress, full error list, history) | 6 | | ☐ |
+
+## F5 — Dashboard (US-09…US-11 · BR-05, BR-13 · NFR-01) — **risk #3**
+
+| ID | Task | Est (h) | Actual | Status |
+|---|---|---:|---:|---|
+| F5.1 | Dashboard query service on `kpi_value` (cards, trend, by site, alerts, missing BR-13); `GET /api/dashboard`; site filter BR-05 | 6 | | ☐ |
+| F5.2 | Demo seed: 13 warehouses, Climate + Branch Sales templates, 24 months, demo users (`local`/`demo` profiles) | 4 | | ☐ |
+| F5.3 | Frontend: S-02 filters, KPI cards, ECharts trend + site comparison (RTL), alerts panel, missing uploads | 8 | | ☐ |
+
+## F7 — Thresholds & alerts (US-13, US-14 · BR-06, BR-12)
+
+| ID | Task | Est (h) | Actual | Status |
+|---|---|---:|---:|---|
+| F7.1 | Thresholds API; severity rule (BR-06, ABOVE/BELOW) in domain; recalculate stored severities on change (BR-12) | 4 | | ☐ |
+| F7.2 | Frontend: S-08 thresholds; alert badges + list after upload | 5 | | ☐ |
+
+## F6 — PDF report (US-12 · NFR-03) — **risk #2** (de-risked by the Session 3B spike)
+
+| ID | Task | Est (h) | Actual | Status |
+|---|---|---:|---:|---|
+| F6.1 | Report service: Thymeleaf template (AR/EN), OpenHTMLtoPDF + bundled Noto Arabic font, JFreeChart SVG charts (spike rules), outlier table; `POST /api/reports` | 8 | | ☐ |
+| F6.2 | Frontend: S-07 report form (language, period, sites) + download | 3 | | ☐ |
+
+## After the features (Phases 6–8)
+
+| ID | Task | Est (h) |
+|---|---|---:|
+| H1 | `/security-review` + fixes | 3 |
+| H2 | Playwright E2E: 2 flows (valid upload → dashboard → PDF; invalid upload → errors) | 4 |
+| H3 | Demo mode: demo login banner, nightly reset, no real emails (NFR-06) | 3 |
+| H4 | Accessibility + RTL pass; Lighthouse ≥ 85; performance budget measured | 3 |
+| D1 | Deploy: Neon + Render, env vars, health check, UptimeRobot, runbook | 4 |
+| S1 | README, screenshots/GIF, 60–90 s demo video, case study | 4 |
+
+## Totals and the honest timeline
+
+| Part | Estimate (h) |
+|---|---:|
+| T0 | 13 |
+| F1–F7 | 122 |
+| Phases 6–8 | 21 |
+| **Total** | **156** |
+
+At **10–12 h/week** this is **~13–16 weeks**. The portfolio README planned **3–4 weeks** for P1. The gap is
+real: the original size didn't include Session 1's additions (company settings, user management, column
+locking), the role-by-endpoint tests, or the senior deliverables.
+
+**Decision (2026-12-05): keep the full 1.0 scope and accept ~3 months (target: P1 live by mid-March 2027).**
+Re-check after F2 using estimate vs actual; if actuals run > 25 % over, revisit scope then.
