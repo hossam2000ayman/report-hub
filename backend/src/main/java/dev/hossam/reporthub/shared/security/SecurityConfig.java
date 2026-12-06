@@ -3,6 +3,8 @@ package dev.hossam.reporthub.shared.security;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.web.SecurityFilterChain;
 
 /**
@@ -24,5 +26,16 @@ public class SecurityConfig {
                         .anyRequest()
                         .permitAll());
         return http.build();
+    }
+
+    /**
+     * No users until F1.1. Without this bean Spring Boot creates a default "user" account and logs
+     * its generated password at startup, which breaks the "never log passwords" rule.
+     */
+    @Bean
+    UserDetailsService noUsersYet() {
+        return username -> {
+            throw new UsernameNotFoundException("No users until F1.1");
+        };
     }
 }

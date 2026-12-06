@@ -1,6 +1,7 @@
 # Local dependencies. Usage (from repo root):
 #   cp infra/.env.example infra/.env   # once; then set your own DB_PASSWORD
-#   docker compose -f infra/docker-compose.yml up -d
+#   docker compose -f infra/docker-compose.yml up -d                    # database only (dev)
+#   docker compose -f infra/docker-compose.yml --profile app up --build  # database + app image
 name: reporthub
 
 services:
@@ -19,6 +20,23 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+
+  # The whole app as one image (T0.3). Only starts with:  --profile app up --build
+  app:
+    profiles: [app]
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      DATABASE_URL: jdbc:postgresql://postgres:5432/${DB_NAME:-reporthub}
+      DATABASE_USER: ${DB_USER:-reporthub}
+      DATABASE_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in infra/.env}
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
 
 volumes:
   pgdata:
