@@ -1,0 +1,43 @@
+spring:
+  application:
+    name: reporthub
+  profiles:
+    default: local
+  threads:
+    virtual:
+      enabled: true # request handling on Java virtual threads
+  jpa:
+    open-in-view: false # no lazy loading in controllers; transactions end in the application layer
+    hibernate:
+      ddl-auto: validate # Flyway owns the schema; Hibernate only checks it
+  flyway:
+    locations: classpath:db/migration
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+
+---
+# Local development: PostgreSQL from infra/docker-compose.yml, credentials from infra/.env (git-ignored)
+spring:
+  config:
+    activate:
+      on-profile: local
+    import: optional:file:../infra/.env[.properties]
+  datasource:
+    url: jdbc:postgresql://localhost:${DB_PORT:5432}/${DB_NAME:reporthub}
+    username: ${DB_USER:reporthub}
+    password: ${DB_PASSWORD}
+
+---
+# Production (Render + Neon, ADR-007): everything from environment variables
+spring:
+  config:
+    activate:
+      on-profile: prod
+  datasource:
+    url: ${DATABASE_URL}
+    username: ${DATABASE_USER}
+    password: ${DATABASE_PASSWORD}

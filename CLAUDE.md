@@ -48,16 +48,21 @@ Spring Boot 4.x and library versions: pinned in `backend/gradle/libs.versions.to
 
 ## Commands
 
-> Filled in during the walking-skeleton task (Phase 4). Until then, there is no app code.
+> Backend verified in T0.1 (2026-12-05). Frontend commands arrive with T0.2.
 
 ```bash
-# backend (from backend/)
-./gradlew build | test | spotlessApply | bootRun
-# frontend (from repo root)
+# one-time local setup (from repo root): create infra/.env (git-ignored), set DB_PASSWORD
+cp infra/.env.example infra/.env
+# local dependencies: PostgreSQL 17
+docker compose -f infra/docker-compose.yml up -d --wait
+# backend (from backend/) — tests need Docker running (Testcontainers)
+./gradlew spotlessApply build    # format, compile, all tests
+./gradlew bootRun                # http://localhost:8080/actuator/health (profile "local", reads ../infra/.env)
+# frontend (from repo root) — T0.2
 pnpm -C frontend dev | build | test | lint
-# local dependencies
-docker compose -f infra/docker-compose.yml up -d
 ```
+On Windows, stopping `bootRun` may leave the Java process running: free port 8080 with
+`Get-NetTCPConnection -LocalPort 8080` → `Stop-Process -Id <pid>`.
 
 ## How we work (AI-native SDLC)
 
