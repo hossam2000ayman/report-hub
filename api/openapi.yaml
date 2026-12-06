@@ -2,6 +2,9 @@ openapi: 3.1.0
 info:
   title: ReportHub API
   version: 0.1.0
+  license:
+    name: MIT
+    identifier: MIT
   description: |
     Release 1.0 contract (Session 3). Conventions: docs/api-conventions.md.
     Auth: session cookie + CSRF header on every POST/PUT (ADR-003). Errors: RFC 9457 problem+json with a stable `code`.
