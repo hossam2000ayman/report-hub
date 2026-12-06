@@ -1,0 +1,15 @@
+# Keep the build context small and free of secrets
+.git
+**/.env
+**/.env.*
+!**/.env.example
+**/node_modules
+frontend/dist
+backend/build
+backend/.gradle
+docs
+spikes
+infra
+.claude
+.idea
+.vscode

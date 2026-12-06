@@ -48,7 +48,7 @@ Spring Boot 4.x and library versions: pinned in `backend/gradle/libs.versions.to
 
 ## Commands
 
-> Backend verified in T0.1, frontend in T0.2 (2026-12-05).
+> Verified: backend T0.1, frontend T0.2 (2026-12-05), Docker image T0.3 (2026-12-06).
 
 ```bash
 # one-time local setup (from repo root): create infra/.env (git-ignored), set DB_PASSWORD
@@ -67,6 +67,8 @@ pnpm -C frontend build           # type-check (vue-tsc) + production build
 # API contract (after every change to api/openapi.yaml)
 pnpm -C frontend lint:api        # Redocly lint of the contract
 pnpm -C frontend gen:api         # regenerate frontend/src/api/schema.d.ts (commit it)
+# one deployable (T0.3): Vue built into the Boot jar, image runs next to Postgres
+docker compose -f infra/docker-compose.yml --profile app up --build   # http://localhost:8080
 ```
 On Windows, stopping `bootRun` or `pnpm dev` may leave the process running: free port 8080 / 5173 with
 `Get-NetTCPConnection -LocalPort <port>` → `Stop-Process -Id <pid>`.

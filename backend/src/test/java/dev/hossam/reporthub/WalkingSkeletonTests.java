@@ -1,6 +1,7 @@
 package dev.hossam.reporthub;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
@@ -9,6 +10,8 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatusCode;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.web.client.RestClient;
 
@@ -25,6 +28,8 @@ class WalkingSkeletonTests {
     int port;
 
     @Autowired Flyway flyway;
+
+    @Autowired UserDetailsService userDetailsService;
 
     private RestClient client() {
         return RestClient.builder()
@@ -52,5 +57,11 @@ class WalkingSkeletonTests {
         var response = client().get().uri("/api/anything").retrieve().toBodilessEntity();
 
         assertThat(response.getStatusCode().value()).isEqualTo(403);
+    }
+
+    @Test
+    void T0_noDefaultUserWithLoggedPassword() {
+        assertThatThrownBy(() -> userDetailsService.loadUserByUsername("user"))
+                .isInstanceOf(UsernameNotFoundException.class);
     }
 }
