@@ -49,6 +49,7 @@ Spring Boot 4.x and library versions: pinned in `backend/gradle/libs.versions.to
 ## Commands
 
 > Verified: backend T0.1, frontend T0.2 (2026-12-05), Docker image T0.3 (2026-12-06).
+> CI: `.github/workflows/ci.yml` runs backend, frontend, contract and Docker jobs on every PR (T0.4).
 
 ```bash
 # one-time local setup (from repo root): create infra/.env (git-ignored), set DB_PASSWORD
@@ -64,6 +65,7 @@ pnpm -C frontend format          # Prettier
 pnpm -C frontend lint            # oxlint + ESLint (auto-fix)
 pnpm -C frontend test            # Vitest, once
 pnpm -C frontend build           # type-check (vue-tsc) + production build
+pnpm -C frontend lint:check && pnpm -C frontend format:check   # what CI runs (no auto-fix)
 # API contract (after every change to api/openapi.yaml)
 pnpm -C frontend lint:api        # Redocly lint of the contract
 pnpm -C frontend gen:api         # regenerate frontend/src/api/schema.d.ts (commit it)
