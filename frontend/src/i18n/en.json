@@ -1,0 +1,16 @@
+{
+  "app": {
+    "title": "ReportHub",
+    "tagline": "Monthly site reports, validated and ready."
+  },
+  "language": {
+    "switchTo": "العربية"
+  },
+  "health": {
+    "label": "Backend: {status}",
+    "CHECKING": "checking…",
+    "UP": "UP",
+    "DOWN": "DOWN",
+    "UNREACHABLE": "unreachable"
+  }
+}

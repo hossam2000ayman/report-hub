@@ -9,14 +9,23 @@ servers:
   - url: /api
 tags:
   - name: auth
+    description: Sign in, sign out, current user and own password (F1)
   - name: company
+    description: Company name, logo and report settings (F2, US-17)
   - name: users
+    description: User administration, admin only (F1, US-16)
   - name: sites
+    description: Sites and their activation (F2, US-03)
   - name: templates
+    description: Dataset templates with columns and KPIs (F3)
   - name: thresholds
+    description: KPI warning and critical limits (F7)
   - name: uploads
+    description: Monthly file upload, validation and history (F4)
   - name: dashboard
+    description: KPI cards, trends, alerts and missing uploads (F5)
   - name: reports
+    description: Arabic/English PDF reports (F6)
 
 security:
   - session: []
@@ -50,6 +59,7 @@ paths:
       summary: Sign out and delete the session
       responses:
         '204': { description: Signed out }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /me:
     get:
       tags: [auth]
@@ -82,12 +92,14 @@ paths:
     get:
       tags: [company]
       operationId: getCompany
+      summary: Company settings (any signed-in user)
       responses:
         '200':
           description: Company settings
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Company' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
     put:
       tags: [company]
       operationId: updateCompany
@@ -109,6 +121,7 @@ paths:
     get:
       tags: [company]
       operationId: getCompanyLogo
+      summary: Company logo image (404 if none uploaded)
       responses:
         '200':
           description: Logo image
@@ -230,6 +243,7 @@ paths:
               schema:
                 type: array
                 items: { $ref: '#/components/schemas/Site' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
     post:
       tags: [sites]
       operationId: createSite
@@ -276,6 +290,7 @@ paths:
     get:
       tags: [templates]
       operationId: listTemplates
+      summary: List templates (summary fields only)
       responses:
         '200':
           description: Templates (summary)
@@ -284,6 +299,7 @@ paths:
               schema:
                 type: array
                 items: { $ref: '#/components/schemas/TemplateSummary' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
     post:
       tags: [templates]
       operationId: createTemplate
@@ -308,6 +324,7 @@ paths:
     get:
       tags: [templates]
       operationId: getTemplate
+      summary: One template with columns, KPIs and assigned sites
       responses:
         '200':
           description: Template with columns, KPIs and assigned sites
@@ -356,6 +373,7 @@ paths:
     get:
       tags: [thresholds]
       operationId: listThresholds
+      summary: Thresholds for every KPI of one template
       parameters:
         - name: templateId
           in: query
@@ -369,6 +387,7 @@ paths:
               schema:
                 type: array
                 items: { $ref: '#/components/schemas/KpiThreshold' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /thresholds/{kpiId}:
     parameters:
       - name: kpiId
@@ -440,6 +459,8 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/UploadPage' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /uploads/{uploadId}/history:
     parameters:
       - name: uploadId
