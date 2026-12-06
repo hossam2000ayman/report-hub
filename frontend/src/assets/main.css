@@ -1,0 +1,11 @@
+/* Global base styles. Use CSS logical properties (margin-inline, padding-block…) so RTL works. */
+:root {
+  font-family: system-ui, 'Segoe UI', Tahoma, Arial, sans-serif;
+  line-height: 1.5;
+  color: #1f2937;
+  background: #f9fafb;
+}
+
+body {
+  margin: 0;
+}
