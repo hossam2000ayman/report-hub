@@ -39,8 +39,8 @@
 
 | ID | Task | Est (h) | Actual | Status |
 |---|---|---:|---:|---|
-| F2.1 | Sites API (create, update/deactivate BR-08), `DUPLICATE` code; list filtered by access BR-05 extends F1.3's read-only `GET /sites` | 4 | | ☐ |
-| F2.2 | Company settings API + logo upload (PNG/JPEG ≤ 1 MB) | 3 | | ☐ |
+| F2.1 | Sites API (create, update/deactivate BR-08), `DUPLICATE` code; list filtered by access BR-05 extends F1.3's read-only `GET /sites` | 4 | | 🔍 in review: sites API + V4 checks |
+| F2.2 | Company settings API + logo upload (PNG/JPEG ≤ 1 MB) | 3 | | 🔍 in review: company settings + logo |
 | F2.3 | Frontend: S-05 sites, S-09 company settings | 5 | | ☐ |
 
 ## F3 — Dataset templates (US-04, US-05 · BR-11, BR-13) · spec: `docs/specs/F3-dataset-templates.md`
