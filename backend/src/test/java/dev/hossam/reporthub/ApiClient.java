@@ -1,0 +1,105 @@
+package dev.hossam.reporthub;
+
+import com.jayway.jsonpath.JsonPath;
+import java.nio.charset.StandardCharsets;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
+import org.springframework.web.client.RestClient;
+
+/**
+ * Talks to the real server like the SPA will: keeps cookies between calls and, for POST/PUT, copies
+ * the {@code XSRF-TOKEN} cookie into the {@code X-XSRF-TOKEN} header (ADR-003).
+ */
+public class ApiClient {
+
+    private final RestClient http;
+    private final Map<String, String> cookies = new LinkedHashMap<>();
+
+    public ApiClient(int port) {
+        this.http = RestClient.builder().baseUrl("http://localhost:" + port).build();
+    }
+
+    public record Response(int status, HttpHeaders headers, String body) {
+
+        public <T> T json(String path) {
+            return JsonPath.read(body, path);
+        }
+
+        /** The raw Set-Cookie header for one cookie, e.g. to check HttpOnly and SameSite. */
+        public String setCookie(String name) {
+            return headers.getOrEmpty(HttpHeaders.SET_COOKIE).stream()
+                    .filter(c -> c.startsWith(name + "="))
+                    .findFirst()
+                    .orElse(null);
+        }
+    }
+
+    public Response get(String path) {
+        return send(HttpMethod.GET, path, null, false);
+    }
+
+    public Response post(String path, String json) {
+        return send(HttpMethod.POST, path, json, true);
+    }
+
+    /** A POST that leaves out the CSRF header, like a request forged by another website. */
+    public Response postWithoutCsrf(String path, String json) {
+        return send(HttpMethod.POST, path, json, false);
+    }
+
+    public Response signIn(String email, String password) {
+        get("/api/me"); // CSRF bootstrap, exactly as the SPA does on start
+        return post(
+                "/api/auth/login",
+                "{\"email\":\"" + email + "\",\"password\":\"" + password + "\"}");
+    }
+
+    public String cookie(String name) {
+        return cookies.get(name);
+    }
+
+    private Response send(HttpMethod method, String path, String json, boolean withCsrf) {
+        var request = http.method(method).uri(path);
+        if (!cookies.isEmpty()) {
+            request.header(HttpHeaders.COOKIE, cookieHeader());
+        }
+        if (withCsrf && cookies.containsKey("XSRF-TOKEN")) {
+            request.header("X-XSRF-TOKEN", cookies.get("XSRF-TOKEN"));
+        }
+        if (json != null) {
+            request.contentType(MediaType.APPLICATION_JSON).body(json);
+        }
+        return request.exchange((req, res) -> {
+            byte[] bytes = res.getBody().readAllBytes();
+            remember(res.getHeaders().getOrEmpty(HttpHeaders.SET_COOKIE));
+            return new Response(
+                    res.getStatusCode().value(),
+                    res.getHeaders(),
+                    new String(bytes, StandardCharsets.UTF_8));
+        });
+    }
+
+    private void remember(List<String> setCookies) {
+        for (String setCookie : setCookies) {
+            String pair = setCookie.split(";", 2)[0];
+            String name = pair.substring(0, pair.indexOf('='));
+            String value = pair.substring(pair.indexOf('=') + 1);
+            boolean deleted = value.isEmpty() || setCookie.contains("Max-Age=0");
+            if (deleted) {
+                cookies.remove(name);
+            } else {
+                cookies.put(name, value);
+            }
+        }
+    }
+
+    private String cookieHeader() {
+        return String.join(
+                "; ",
+                cookies.entrySet().stream().map(e -> e.getKey() + "=" + e.getValue()).toList());
+    }
+}

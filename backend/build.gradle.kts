@@ -23,6 +23,7 @@ dependencies {
     implementation(libs.spring.boot.starter.data.jpa)
     implementation(libs.spring.boot.starter.flyway)
     implementation(libs.spring.boot.starter.security)
+    implementation(libs.spring.boot.starter.session.jdbc) // sessions in PostgreSQL (ADR-003)
     implementation(libs.spring.modulith.starter.core)
     implementation(libs.flyway.database.postgresql)
     runtimeOnly(libs.postgresql)
