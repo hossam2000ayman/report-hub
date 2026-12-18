@@ -12,6 +12,16 @@ spring:
       ddl-auto: validate # Flyway owns the schema; Hibernate only checks it
   flyway:
     locations: classpath:db/migration
+  session:
+    timeout: 8h # idle limit; the absolute 8 h from sign-in is enforced separately (D-4)
+    jdbc:
+      initialize-schema: never # Flyway V2 owns the spring_session tables
+
+server:
+  servlet:
+    session:
+      cookie:
+        same-site: lax # ADR-003; the cookie is also HttpOnly (Spring Session default)
 
 # Decision D-2: first admin on an empty database. Empty = skip (a warning is logged).
 reporthub:
@@ -47,3 +57,8 @@ spring:
     url: ${DATABASE_URL}
     username: ${DATABASE_USER}
     password: ${DATABASE_PASSWORD}
+server:
+  servlet:
+    session:
+      cookie:
+        secure: true # session cookie only over HTTPS

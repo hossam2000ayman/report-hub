@@ -26,7 +26,13 @@ class V1MigrationTests {
 
     @Test
     void V1_appliesCleanly() {
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("1");
+        // V1 applied successfully, whatever later versions exist
+        assertThat(flyway.info().applied())
+                .anySatisfy(m -> {
+                    assertThat(m.getVersion().getVersion()).isEqualTo("1");
+                    assertThat(m.getState().isApplied()).isTrue();
+                    assertThat(m.getState().isFailed()).isFalse();
+                });
     }
 
     @Test

@@ -8,6 +8,8 @@ import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.web.csrf.CsrfException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -31,6 +33,15 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(ApiException.class)
     ResponseEntity<ProblemDetail> handleApi(ApiException ex) {
         return respond(Problems.of(ex.code(), ex.getMessage(), ex.errors()));
+    }
+
+    /**
+     * Wrong password, unknown email and deactivated user (BR-14) get the very same answer, so
+     * nobody can find out which emails have accounts.
+     */
+    @ExceptionHandler({BadCredentialsException.class, DisabledException.class})
+    ResponseEntity<ProblemDetail> handleBadCredentials(AuthenticationException ex) {
+        return respond(Problems.of(ErrorCode.BAD_CREDENTIALS, "Email or password is incorrect."));
     }
 
     @ExceptionHandler(AuthenticationException.class)
