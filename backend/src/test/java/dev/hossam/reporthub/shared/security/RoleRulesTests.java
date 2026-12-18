@@ -20,15 +20,12 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Import;
 import org.springframework.core.annotation.AnnotatedElementUtils;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.mvc.method.RequestMappingInfo;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
@@ -39,24 +36,13 @@ import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandl
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("test")
-@Import({TestcontainersConfiguration.class, RoleRulesTests.AdminOnlyEndpoint.class})
+@Import(TestcontainersConfiguration.class)
 class RoleRulesTests {
 
     private static final String PASSWORD = "correct-horse-1";
 
     /** Endpoints that anyone may call; everything else under /api must carry @PreAuthorize. */
     private static final Set<String> PUBLIC_ENDPOINTS = Set.of("POST /api/auth/login");
-
-    /** Until F1.3 brings real admin endpoints: proves that a method rule refuses other roles. */
-    @TestConfiguration(proxyBeanMethods = false)
-    @RestController
-    static class AdminOnlyEndpoint {
-        @GetMapping("/api/test/admin-only")
-        @PreAuthorize(Roles.ADMIN_ONLY)
-        String adminOnly() {
-            return "ok";
-        }
-    }
 
     @Value("${local.server.port}")
     int port;
@@ -118,11 +104,11 @@ class RoleRulesTests {
         "VIEWER,    GET,    /api/me,              200",
         "UPLOADER,  GET,    /api/me,              200",
         "ADMIN,     GET,    /api/me,              200",
-        "anonymous, GET,    /api/test/admin-only, 401",
-        "VIEWER,    GET,    /api/test/admin-only, 403",
-        "UPLOADER,  GET,    /api/test/admin-only, 403",
-        "ADMIN,     GET,    /api/test/admin-only, 200",
         // 400 = allowed in (the empty body is then refused by validation)
+        "anonymous, GET,    /api/users,           401",
+        "VIEWER,    GET,    /api/users,           403",
+        "UPLOADER,  GET,    /api/users,           403",
+        "ADMIN,     GET,    /api/users,           200",
         "anonymous, GET,    /api/sites,           401",
         "VIEWER,    GET,    /api/sites,           200",
         "UPLOADER,  GET,    /api/sites,           200",

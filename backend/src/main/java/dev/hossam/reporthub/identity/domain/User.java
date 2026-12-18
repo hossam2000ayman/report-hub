@@ -43,6 +43,38 @@ public record User(
                 id, email, newPasswordHash, displayName, role, active, false, siteIds, createdAt);
     }
 
+    /**
+     * An admin changed the user's name, role, sites or status (US-16). Becoming ADMIN clears the
+     * site list (the constructor rule: admins see all).
+     */
+    public User withAccess(
+            String newDisplayName, Role newRole, Set<Long> newSiteIds, boolean newActive) {
+        return new User(
+                id,
+                email,
+                passwordHash,
+                newDisplayName,
+                newRole,
+                newActive,
+                mustChangePassword,
+                newSiteIds,
+                createdAt);
+    }
+
+    /** An admin reset the password (US-16): it is temporary again and must be changed first. */
+    public User withTemporaryPassword(String temporaryPasswordHash) {
+        return new User(
+                id,
+                email,
+                temporaryPasswordHash,
+                displayName,
+                role,
+                active,
+                true,
+                siteIds,
+                createdAt);
+    }
+
     /** Keeps the hash out of logs and exception messages. */
     @Override
     public String toString() {
