@@ -26,10 +26,13 @@ import org.springframework.stereotype.Component;
  * <ul>
  *   <li><b>failures</b>: recent failures per pair, at most {@code maxKeys}; the least recently used
  *       pair is dropped first, so random emails can't fill the memory.
- *   <li><b>blocks</b>: blocked pairs, at most {@code maxKeys}. Kept apart so a flood of other pairs
- *       can't push a block out early (security review). When full, expired blocks go first, then
- *       the one ending soonest. Each block costs an attacker five BCrypt checks.
+ *   <li><b>blocks</b>: blocked pairs, at most {@code maxKeys}, kept apart so a flood of other pairs
+ *       can't push a block out early (security review).
  * </ul>
+ *
+ * <p>One IP holding {@link #MAX_BLOCKS_PER_IP} active blocks is stuffing credentials: every new
+ * pair from it is refused until its blocks expire. So filling the block map needs hundreds of IPs
+ * and thousands of BCrypt checks; only then does the block ending soonest make room (last resort).
  */
 @Component
 public class LoginAttemptLimiter {
@@ -38,11 +41,15 @@ public class LoginAttemptLimiter {
     static final Duration WINDOW = Duration.ofMinutes(15);
     static final Duration BLOCK = Duration.ofMinutes(15);
     static final int MAX_KEYS = 10_000;
+    static final int MAX_BLOCKS_PER_IP = 20;
 
     private final Clock clock;
     private final int maxKeys;
     private final Map<String, Deque<Instant>> failures;
-    private final Map<String, Instant> blocks = new HashMap<>();
+    private final Map<String, Block> blocks = new HashMap<>();
+    private final Map<String, Integer> blocksPerIp = new HashMap<>();
+
+    private record Block(String ip, Instant until) {}
 
     @Autowired // two constructors: tell Spring which one to use
     public LoginAttemptLimiter(Clock clock) {
@@ -72,7 +79,7 @@ public class LoginAttemptLimiter {
      * BCrypt answered, 100 parallel requests would all pass the check first (100 guesses, not 5).
      */
     public synchronized Optional<Duration> tryAttempt(String email, String ip) {
-        Optional<Duration> blocked = blockedFor(email, ip);
+        Optional<Duration> blocked = blockedFor(email, ip).or(() -> ipBlockedFor(ip));
         if (blocked.isEmpty()) {
             recordFailure(email, ip);
         }
@@ -82,16 +89,16 @@ public class LoginAttemptLimiter {
     /** How long this pair is still blocked, or empty if it may try to sign in. */
     public synchronized Optional<Duration> blockedFor(String email, String ip) {
         String key = key(email, ip);
-        Instant until = blocks.get(key);
+        Block block = blocks.get(key);
         Instant now = clock.instant();
-        if (until == null) {
+        if (block == null) {
             return Optional.empty();
         }
-        if (!now.isBefore(until)) {
-            blocks.remove(key); // the block is over: counting starts again
+        if (!now.isBefore(block.until())) {
+            unblock(key); // the block is over: counting starts again
             return Optional.empty();
         }
-        return Optional.of(Duration.between(now, until));
+        return Optional.of(Duration.between(now, block.until()));
     }
 
     synchronized void recordFailure(String email, String ip) {
@@ -105,7 +112,7 @@ public class LoginAttemptLimiter {
         recent.addLast(now);
         if (recent.size() >= MAX_FAILURES) {
             failures.remove(key);
-            block(key, now.plus(BLOCK), now);
+            block(key, ip, now);
         }
     }
 
@@ -113,7 +120,7 @@ public class LoginAttemptLimiter {
     public synchronized void recordSuccess(String email, String ip) {
         String key = key(email, ip);
         failures.remove(key);
-        blocks.remove(key);
+        unblock(key);
     }
 
     synchronized int trackedPairs() {
@@ -124,17 +131,51 @@ public class LoginAttemptLimiter {
         return blocks.size();
     }
 
-    private void block(String key, Instant until, Instant now) {
+    /** Blocked as a whole while the IP holds too many active pair blocks. */
+    private Optional<Duration> ipBlockedFor(String ip) {
+        if (blocksPerIp.getOrDefault(ip, 0) < MAX_BLOCKS_PER_IP) {
+            return Optional.empty();
+        }
+        Instant now = clock.instant();
+        removeExpiredBlocks(now);
+        // Until enough of its blocks end to bring it under the cap.
+        return blocks.values().stream()
+                .filter(b -> b.ip().equals(ip))
+                .map(Block::until)
+                .sorted(Comparator.reverseOrder())
+                .skip(MAX_BLOCKS_PER_IP - 1L)
+                .findFirst()
+                .map(until -> Duration.between(now, until));
+    }
+
+    private void block(String key, String ip, Instant now) {
         if (blocks.size() >= maxKeys && !blocks.containsKey(key)) {
-            blocks.values().removeIf(end -> !now.isBefore(end)); // expired first
+            removeExpiredBlocks(now);
             if (blocks.size() >= maxKeys) {
                 blocks.entrySet().stream()
-                        .min(Comparator.comparing(Map.Entry::getValue))
+                        .min(Comparator.comparing(e -> e.getValue().until()))
                         .map(Map.Entry::getKey)
-                        .ifPresent(blocks::remove); // then the one ending soonest
+                        .ifPresent(this::unblock); // last resort: the one ending soonest
             }
         }
-        blocks.put(key, until);
+        unblock(key);
+        blocks.put(key, new Block(ip, now.plus(BLOCK)));
+        blocksPerIp.merge(ip, 1, Integer::sum);
+    }
+
+    private void removeExpiredBlocks(Instant now) {
+        blocks.entrySet().stream()
+                .filter(e -> !now.isBefore(e.getValue().until()))
+                .map(Map.Entry::getKey)
+                .toList()
+                .forEach(this::unblock);
+    }
+
+    private void unblock(String key) {
+        Block removed = blocks.remove(key);
+        if (removed != null) {
+            blocksPerIp.computeIfPresent(removed.ip(), (ip, n) -> n > 1 ? n - 1 : null);
+        }
     }
 
     /** Same email rule as sign-in (EmailAddress): trimmed and lower-cased. */

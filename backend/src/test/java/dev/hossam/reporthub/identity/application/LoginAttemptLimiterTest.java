@@ -167,6 +167,31 @@ class LoginAttemptLimiterTest {
         assertThat(small.blockedFor("c@acme.test", IP)).isPresent();
     }
 
+    /**
+     * Security review: one IP that collects many blocks is stuffing credentials (and could fill the
+     * block map). After 20 active blocks, every new pair from that IP is refused too.
+     */
+    @Test
+    void TOO_MANY_ATTEMPTS_ipWithManyBlocksIsBlockedForEveryEmail() {
+        for (int i = 0; i < LoginAttemptLimiter.MAX_BLOCKS_PER_IP; i++) {
+            fail(5, "victim-" + i + "@acme.test");
+        }
+
+        assertThat(limiter.tryAttempt("someone-new@acme.test", IP)).isPresent();
+        assertThat(limiter.tryAttempt("someone-new@acme.test", "198.51.100.7")).isEmpty();
+    }
+
+    @Test
+    void TOO_MANY_ATTEMPTS_ipBlockEndsWhenItsBlocksExpire() {
+        for (int i = 0; i < LoginAttemptLimiter.MAX_BLOCKS_PER_IP; i++) {
+            fail(5, "victim-" + i + "@acme.test");
+        }
+
+        clock.advance(LoginAttemptLimiter.BLOCK);
+
+        assertThat(limiter.tryAttempt("someone-new@acme.test", IP)).isEmpty();
+    }
+
     private static void fail(int times, LoginAttemptLimiter target, String email) {
         for (int i = 0; i < times; i++) {
             target.recordFailure(email, IP);
