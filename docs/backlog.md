@@ -28,9 +28,10 @@
 
 | ID | Task | Est (h) | Actual | Status |
 |---|---|---:|---:|---|
-| F1.1 | Migrations V1–V3; user domain; BCrypt; login / logout / `GET /me` with Spring Session JDBC (8 h), CSRF cookie-to-header; problem+json error handler (`shared`) | 6 | | ☐ |
+| F1.1a | V1 migration; `identity` domain (`User`, `Role`, email rules), repository, BCrypt, first-admin bootstrap (D-2); `shared` problem+json handler | 3 | | ☐ |
+| F1.1b | V2 Spring Session JDBC; login / logout / `GET /me`; session fixation; absolute 8 h limit (D-4); CSRF cookie-to-header | 3 | | ☐ |
 | F1.2 | Role matrix (deny by default, `@PreAuthorize`), `PASSWORD_CHANGE_REQUIRED` + `PUT /me/password`, login rate limit (`TOO_MANY_ATTEMPTS`); role-by-endpoint tests | 5 | | ☐ |
-| F1.3 | Users admin API (list paged / create / update / reset password), deactivate ends sessions (BR-14), audit entries (BR-09) | 5 | | ☐ |
+| F1.3 | V3 audit log; users admin API (list paged / create / update / reset password), deactivate/role/site change ends sessions (BR-14, D-7), `SELF_CHANGE_NOT_ALLOWED` (D-6), audit entries (BR-09); read-only `GET /sites` (D-1) | 5 | | ☐ |
 | F1.4 | Frontend: S-01 sign-in, auth store, route guards, change-password page, AR/EN switch, app shell (RTL layout) | 6 | | ☐ |
 | F1.5 | Frontend: S-06 users list, create/edit dialog, role + site assignment | 5 | | ☐ |
 
@@ -38,7 +39,7 @@
 
 | ID | Task | Est (h) | Actual | Status |
 |---|---|---:|---:|---|
-| F2.1 | Sites API (list filtered by access BR-05, create, update/deactivate BR-08), `DUPLICATE` code | 4 | | ☐ |
+| F2.1 | Sites API (create, update/deactivate BR-08), `DUPLICATE` code; list filtered by access BR-05 extends F1.3's read-only `GET /sites` | 4 | | ☐ |
 | F2.2 | Company settings API + logo upload (PNG/JPEG ≤ 1 MB) | 3 | | ☐ |
 | F2.3 | Frontend: S-05 sites, S-09 company settings | 5 | | ☐ |
 
@@ -95,12 +96,16 @@
 
 ## Totals and the honest timeline
 
-| Part | Estimate (h) |
-|---|---:|
-| T0 | 13 |
-| F1–F7 | 122 |
-| Phases 6–8 | 21 |
-| **Total** | **156** |
+| Part | Estimate (h) | Actual (h) |
+|---|---:|---:|
+| T0 | 13 | 6 |
+| F1–F7 | 122 | |
+| Phases 6–8 | 21 | |
+| **Total** | **156** | |
+
+T0 actual was logged as one total (6 h for T0.1–T0.4), not per task. It ran **54 % under** the
+estimate because Claude wrote the scaffolding; F1+ has more review and hand-written parts, so don't
+scale the whole plan down from this one data point. Re-check after F2 as planned.
 
 At **10–12 h/week** this is **~13–16 weeks**. The portfolio README planned **3–4 weeks** for P1. The gap is
 real: the original size didn't include Session 1's additions (company settings, user management, column

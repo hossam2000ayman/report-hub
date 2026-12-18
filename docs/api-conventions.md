@@ -1,11 +1,15 @@
 # API conventions — P1 ReportHub
 
-- **Date:** 2026-12-05 (Session 3) · Contract: `api/openapi.yaml` (source of truth)
+- **Date:** 2026-12-05 (Session 3), updated 2026-12-18 (F1 spec) · Contract: `api/openapi.yaml` (source of truth)
 
 ## General
 - Base path `/api`. JSON in and out, `camelCase` fields. Same origin as the SPA (ADR-002).
 - Auth: session cookie (`SESSION`, HttpOnly, Secure, SameSite=Lax). Every `POST/PUT/DELETE` sends the CSRF token
   from the `XSRF-TOKEN` cookie in the `X-XSRF-TOKEN` header (ADR-003).
+- CSRF bootstrap: the SPA calls `GET /api/me` on start. That answer (200 or 401) also sets the `XSRF-TOKEN` cookie,
+  so the very first `POST` (sign-in) already has a token.
+- Passwords: at most **72 bytes in UTF-8** (BCrypt limit; an Arabic character is 2 bytes). Longer → `VALIDATION_FAILED`,
+  never silently cut.
 - Months: `YYYY-MM` strings (e.g. `2026-10`). Dates: ISO `YYYY-MM-DD`. Instants: ISO-8601 UTC (`2026-10-31T21:15:00Z`).
 - Names that users see come in both languages (`nameEn`, `nameAr`); the SPA picks one. Error `title`/`detail`
   are English for logs; the SPA shows a translated message from the stable `code`.
@@ -38,15 +42,16 @@ Never a stack trace. `errors[]` appears for validation problems only.
 | 403 | `ACCESS_DENIED` | Role not allowed for this endpoint |
 | 403 | `SITE_NOT_ASSIGNED` | User not assigned to the site (BR-05) |
 | 403 | `CSRF_INVALID` | Missing or wrong CSRF token |
-| 403 | `PASSWORD_CHANGE_REQUIRED` | User with a temporary password calls anything except `PUT /api/me/password` |
+| 403 | `PASSWORD_CHANGE_REQUIRED` | User with a temporary password calls anything except `GET /api/me`, `PUT /api/me/password` or `POST /api/auth/logout` |
 | 404 | `NOT_FOUND` | Resource doesn't exist (or isn't visible to the user) |
 | 409 | `DUPLICATE` | Unique value taken (site code, user email, KPI code) |
 | 409 | `TEMPLATE_LOCKED` | Column change on a template that has uploads (BR-11) |
 | 409 | `SITE_INACTIVE` | Upload for a deactivated site (BR-08) |
+| 409 | `SELF_CHANGE_NOT_ALLOWED` | Admin changes their own role or active flag, or resets their own password (no self-lockout) |
 | 413 | `FILE_TOO_LARGE` | File > 10 MB (BR-02) |
 | 415 | `UNSUPPORTED_FILE_TYPE` | Not `.xlsx`/`.csv` (BR-02) |
 | 422 | `UPLOAD_VALIDATION_FAILED` | Any row/header error; `errors[]` has every error (BR-02, BR-03, BR-10) |
-| 429 | `TOO_MANY_ATTEMPTS` | Login rate limit hit (threat model) |
+| 429 | `TOO_MANY_ATTEMPTS` | 5 failed sign-ins for the same email + IP in 15 min; `Retry-After` header in seconds (threat model) |
 | 500 | `INTERNAL_ERROR` | Unexpected; logged with the request ID |
 
 ### Row error codes (inside `errors[]` of `UPLOAD_VALIDATION_FAILED`)

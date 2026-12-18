@@ -403,10 +403,12 @@ export interface components {
         LoginRequest: {
             /** Format: email */
             email: string;
+            /** @description Max 72 bytes in UTF-8 (BCrypt limit) */
             password: string;
         };
         ChangePasswordRequest: {
             currentPassword: string;
+            /** @description Max 72 bytes in UTF-8 (BCrypt limit); checked on the server */
             newPassword: string;
         };
         Me: {
@@ -435,6 +437,7 @@ export interface components {
             email: string;
             displayName: string;
             role: components["schemas"]["Role"];
+            /** @description Max 72 bytes in UTF-8 (BCrypt limit); checked on the server */
             temporaryPassword: string;
             siteIds: number[];
         };
@@ -688,9 +691,20 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
-        /** @description DUPLICATE, TEMPLATE_LOCKED or SITE_INACTIVE */
+        /** @description DUPLICATE, TEMPLATE_LOCKED, SITE_INACTIVE or SELF_CHANGE_NOT_ALLOWED */
         Conflict: {
             headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description TOO_MANY_ATTEMPTS; 5 failed sign-ins for the same email and IP in 15 minutes */
+        TooManyAttempts: {
+            headers: {
+                /** @description Seconds to wait before trying again */
+                "Retry-After"?: number;
                 [name: string]: unknown;
             };
             content: {
@@ -747,7 +761,7 @@ export interface operations {
             };
             400: components["responses"]["ValidationFailed"];
             401: components["responses"]["Unauthorized"];
-            429: components["responses"]["Problem"];
+            429: components["responses"]["TooManyAttempts"];
         };
     };
     logout: {
@@ -803,7 +817,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Password changed */
+            /** @description Password changed; the user's other sessions end */
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -812,6 +826,7 @@ export interface operations {
             };
             400: components["responses"]["ValidationFailed"];
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     getCompany: {
@@ -934,6 +949,8 @@ export interface operations {
                     "application/json": components["schemas"]["UserPage"];
                 };
             };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
         };
     };
@@ -960,6 +977,7 @@ export interface operations {
                 };
             };
             400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             409: components["responses"]["Conflict"];
         };
@@ -979,7 +997,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Updated */
+            /** @description Updated; a change of role, sites or active ends the user's sessions (BR-14) */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -989,8 +1007,10 @@ export interface operations {
                 };
             };
             400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     resetUserPassword: {
@@ -1005,20 +1025,24 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    /** @description Max 72 bytes in UTF-8 (BCrypt limit); checked on the server */
                     temporaryPassword: string;
                 };
             };
         };
         responses: {
-            /** @description Password reset; user must change it at next sign-in */
+            /** @description Password reset; the user's sessions end and they must change it at next sign-in */
             204: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
             };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     listSites: {
