@@ -72,3 +72,16 @@ One entry per session (template in `../../00-ai-native-sdlc-tutor-roadmap.md` §
   vs the 3–4 weeks in the portfolio README → timeline decision pending.
 - Problems + how solved: —
 - Next session: approve the T0 spec + timeline, then build T0.1 (first code).
+
+## Session — 2026-12-18/19 — F2–F7 specs, F1 finished in autopilot
+- Goal: approve all remaining specs, then finish F1 (sign-in & users) end to end.
+- Done: specs F2–F7 approved (branch docs/specs-F2-F7); F1.2-3 rate limit + 4 security-review hardening commits;
+  F1.3a audit log + read-only sites; F1.3b users admin API; F1.4 sign-in, change password, app shell (PrimeVue,
+  Tailwind 4, typed openapi-fetch client); F1.5 users screen. Backend 194 tests, frontend 49 tests, all green.
+- Decisions / ADRs: ADR-008 pin PrimeVue ~4.5 (MIT) because PrimeVue 5 and PrimeIcons 8 need a PrimeUI license
+  key; delivery mode = autopilot per feature (plans by Claude, review per feature); production-ready code rule.
+- I learned (tech): check-then-act races (atomic tryAttempt), ending sessions after commit, X-Forwarded-For trust,
+  N+1 with @BatchSize, open-redirect protection, crypto-random passwords, dependency licenses can change per major.
+- Problems + how solved: Docker Desktop closed (started it); automated security review found limiter bypasses
+  (fixed in 3 rounds); PrimeVue 5 license badge (pinned v4.5, ADR-008); OS dark mode turned inputs black (light only).
+- Next: review F1 (PRs on the stacked branches), then F2 in autopilot.
