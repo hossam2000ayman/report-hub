@@ -20,7 +20,7 @@
 ## Threats (STRIDE) and mitigations
 | STRIDE | Threat | Mitigation | Where |
 |---|---|---|---|
-| **S**poofing | Password guessing on `/api/auth/login` | BCrypt; rate-limit failed logins per IP + email; generic "invalid credentials" message | F1, Phase 6 |
+| **S**poofing | Password guessing on `/api/auth/login` | BCrypt; rate-limit failed logins per IP + email (5 in 15 min → 429 for 15 min); client IP from Tomcat's RemoteIpValve (`forwarded.strategy: web-server`: rightmost untrusted `X-Forwarded-For` entry, so a client can't spoof it; check at deploy that Render's proxy uses a private address); generic "invalid credentials" message | F1, Phase 6 |
 | **S**poofing | Session hijack | HttpOnly + Secure + SameSite=Lax cookie; new session ID on login; 8 h timeout; sessions in DB so logout/deactivation is instant (BR-14) | ADR-003 |
 | **T**ampering | CSRF: another site triggers an upload with the user's cookie | Spring CSRF token required on every POST/PUT/DELETE | ADR-003 |
 | **T**ampering | SQL injection via filters or JSONB keys | Bind parameters only (JPA/JdbcClient); column names come from the template, never from the request | F4, F5 |
