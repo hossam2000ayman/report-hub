@@ -28,7 +28,7 @@
 
 | ID | Task | Est (h) | Actual | Status |
 |---|---|---:|---:|---|
-| F1.1a | V1 migration; `identity` domain (`User`, `Role`, email rules), repository, BCrypt, first-admin bootstrap (D-2); `shared` problem+json handler | 3 | | ☐ |
+| F1.1a | V1 migration; `identity` domain (`User`, `Role`, email rules), repository, BCrypt, first-admin bootstrap (D-2); `shared` problem+json handler | 3 | | 🔍 in review (~1,100 code lines: over the 400 limit, split proposed) |
 | F1.1b | V2 Spring Session JDBC; login / logout / `GET /me`; session fixation; absolute 8 h limit (D-4); CSRF cookie-to-header | 3 | | ☐ |
 | F1.2 | Role matrix (deny by default, `@PreAuthorize`), `PASSWORD_CHANGE_REQUIRED` + `PUT /me/password`, login rate limit (`TOO_MANY_ATTEMPTS`); role-by-endpoint tests | 5 | | ☐ |
 | F1.3 | V3 audit log; users admin API (list paged / create / update / reset password), deactivate/role/site change ends sessions (BR-14, D-7), `SELF_CHANGE_NOT_ALLOWED` (D-6), audit entries (BR-09); read-only `GET /sites` (D-1) | 5 | | ☐ |

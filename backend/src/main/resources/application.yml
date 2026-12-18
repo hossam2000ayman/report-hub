@@ -13,6 +13,12 @@ spring:
   flyway:
     locations: classpath:db/migration
 
+# Decision D-2: first admin on an empty database. Empty = skip (a warning is logged).
+reporthub:
+  bootstrap:
+    admin-email: ${ADMIN_EMAIL:}
+    admin-initial-password: ${ADMIN_INITIAL_PASSWORD:}
+
 management:
   endpoints:
     web:
