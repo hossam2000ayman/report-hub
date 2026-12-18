@@ -119,19 +119,57 @@ class LoginAttemptLimiterTest {
         assertThat(limiter.blockedFor("sara@acme.test", IP)).isEmpty();
     }
 
-    /** P-11: random emails can't fill the memory; the oldest keys are dropped first. */
+    /** P-11: random emails can't fill the memory; the least recently used pair is dropped. */
     @Test
-    void TOO_MANY_ATTEMPTS_keepsAtMostMaxKeys() {
+    void TOO_MANY_ATTEMPTS_tracksAtMostMaxKeys() {
         LoginAttemptLimiter small = new LoginAttemptLimiter(clock, 3);
-        for (int i = 0; i < 5; i++) {
-            small.recordFailure("sara@acme.test", IP); // sara: blocked, oldest key
-        }
+        small.recordFailure("sara@acme.test", IP);
+        small.recordFailure("sara@acme.test", IP); // sara: 2 failures, oldest pair
 
         small.recordFailure("a@acme.test", IP);
         small.recordFailure("b@acme.test", IP);
-        small.recordFailure("c@acme.test", IP); // 4th key → the oldest (sara) is dropped
+        small.recordFailure("c@acme.test", IP); // 4th pair → sara's failures are dropped
 
-        assertThat(small.size()).isEqualTo(3);
+        assertThat(small.trackedPairs()).isEqualTo(3);
+        for (int i = 0; i < 4; i++) {
+            small.recordFailure("sara@acme.test", IP); // counting starts from 0 again
+        }
         assertThat(small.blockedFor("sara@acme.test", IP)).isEmpty();
+    }
+
+    /** Security review: a flood of other pairs must not push an active block out of memory. */
+    @Test
+    void TOO_MANY_ATTEMPTS_floodOfOtherPairsDoesNotEndABlock() {
+        LoginAttemptLimiter small = new LoginAttemptLimiter(clock, 3);
+        fail(5, small, "sara@acme.test"); // blocked
+
+        for (int i = 0; i < 100; i++) {
+            small.recordFailure("random-" + i + "@acme.test", IP);
+        }
+
+        assertThat(small.blockedFor("sara@acme.test", IP)).isPresent();
+    }
+
+    /** Blocks are capped too: expired ones go first, then the one ending soonest. */
+    @Test
+    void TOO_MANY_ATTEMPTS_blocksAreCappedOldestEndingFirst() {
+        LoginAttemptLimiter small = new LoginAttemptLimiter(clock, 2);
+        fail(5, small, "a@acme.test");
+        clock.advance(Duration.ofMinutes(1));
+        fail(5, small, "b@acme.test");
+        clock.advance(Duration.ofMinutes(1));
+
+        fail(5, small, "c@acme.test"); // third block: a (ending soonest) is dropped
+
+        assertThat(small.blockedPairs()).isEqualTo(2);
+        assertThat(small.blockedFor("a@acme.test", IP)).isEmpty();
+        assertThat(small.blockedFor("b@acme.test", IP)).isPresent();
+        assertThat(small.blockedFor("c@acme.test", IP)).isPresent();
+    }
+
+    private static void fail(int times, LoginAttemptLimiter target, String email) {
+        for (int i = 0; i < times; i++) {
+            target.recordFailure(email, IP);
+        }
     }
 }

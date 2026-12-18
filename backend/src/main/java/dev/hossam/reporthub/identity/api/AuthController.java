@@ -74,6 +74,13 @@ class AuthController {
             @Valid @RequestBody LoginRequest body,
             HttpServletRequest request,
             HttpServletResponse response) {
+        // No stored password is over 72 bytes (D-3), so this can never match; BCrypt never sees it.
+        // Rejected before the rate limiter on purpose: it isn't a guess, and counting these cheap
+        // requests would let someone churn the limiter's memory (security review).
+        if (body.password().getBytes(StandardCharsets.UTF_8).length > PasswordPolicy.MAX_BYTES) {
+            throw new BadCredentialsException("password too long");
+        }
+
         // Rate limit (spec F1 §3). The client IP is Tomcat's, after the trusted proxy's
         // X-Forwarded-For entry was applied (P-10); never a header value read here directly.
         // The attempt counts as a failure from here on; a right password clears it below.
@@ -84,10 +91,6 @@ class AuthController {
                     throw new TooManyAttemptsException(remaining);
                 });
 
-        // No stored password is over 72 bytes (D-3), so this can't match; BCrypt never sees it.
-        if (body.password().getBytes(StandardCharsets.UTF_8).length > PasswordPolicy.MAX_BYTES) {
-            throw new BadCredentialsException("password too long");
-        }
         Authentication authentication =
                 authenticationManager.authenticate(
                         UsernamePasswordAuthenticationToken.unauthenticated(

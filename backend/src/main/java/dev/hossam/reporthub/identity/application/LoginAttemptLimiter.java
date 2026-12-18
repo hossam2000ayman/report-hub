@@ -4,7 +4,9 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayDeque;
+import java.util.Comparator;
 import java.util.Deque;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -18,12 +20,16 @@ import org.springframework.stereotype.Component;
  * the right password.
  *
  * <p>Why the pair: per IP alone would block a whole office behind one IP; per email alone would let
- * anyone lock any user out. In memory on purpose (spec: resets on restart, no new dependency); at
- * most {@code maxKeys} pairs are kept and the least recently used one is dropped first (P-11), so
- * random emails can't fill the memory.
+ * anyone lock any user out. In memory on purpose (spec: resets on restart, no new dependency, one
+ * app instance). Memory is bounded in two separate maps (P-11):
  *
- * <p>Known limit, accepted for 1.0: someone who sends 10,000 other pairs could push a blocked pair
- * out early. Each of those requests runs BCrypt, so that costs them far more than it gains.
+ * <ul>
+ *   <li><b>failures</b>: recent failures per pair, at most {@code maxKeys}; the least recently used
+ *       pair is dropped first, so random emails can't fill the memory.
+ *   <li><b>blocks</b>: blocked pairs, at most {@code maxKeys}. Kept apart so a flood of other pairs
+ *       can't push a block out early (security review). When full, expired blocks go first, then
+ *       the one ending soonest. Each block costs an attacker five BCrypt checks.
+ * </ul>
  */
 @Component
 public class LoginAttemptLimiter {
@@ -34,43 +40,33 @@ public class LoginAttemptLimiter {
     static final int MAX_KEYS = 10_000;
 
     private final Clock clock;
-    private final Map<String, Attempts> byKey;
+    private final int maxKeys;
+    private final Map<String, Deque<Instant>> failures;
+    private final Map<String, Instant> blocks = new HashMap<>();
 
     @Autowired // two constructors: tell Spring which one to use
     public LoginAttemptLimiter(Clock clock) {
         this(clock, MAX_KEYS);
     }
 
-    /** Tests pass a small {@code maxKeys} to check the cap without 10,000 entries. */
+    /** Tests pass a small {@code maxKeys} to check the caps without 10,000 entries. */
     LoginAttemptLimiter(Clock clock, int maxKeys) {
         this.clock = clock;
+        this.maxKeys = maxKeys;
         // accessOrder = true: every read or write moves the pair to the end, the oldest is dropped.
-        this.byKey =
+        this.failures =
                 new LinkedHashMap<>(16, 0.75f, true) {
                     @Override
-                    protected boolean removeEldestEntry(Map.Entry<String, Attempts> eldest) {
+                    protected boolean removeEldestEntry(Map.Entry<String, Deque<Instant>> eldest) {
                         return size() > maxKeys;
                     }
                 };
     }
 
-    /** How long this pair is still blocked, or empty if it may try to sign in. */
-    public synchronized Optional<Duration> blockedFor(String email, String ip) {
-        Attempts attempts = byKey.get(key(email, ip));
-        Instant now = clock.instant();
-        if (attempts == null || attempts.blockedUntil == null) {
-            return Optional.empty();
-        }
-        if (!now.isBefore(attempts.blockedUntil)) {
-            return Optional.empty();
-        }
-        return Optional.of(Duration.between(now, attempts.blockedUntil));
-    }
-
     /**
-     * Call once per sign-in, <em>before</em> checking the password. Empty = go ahead; the attempt
-     * is already counted as a failure, and {@link #recordSuccess} clears it if the password is
-     * right. Present = blocked for that long.
+     * Call once per sign-in, <em>before</em> checking the password (but after cheap rejections that
+     * can never succeed). Empty = go ahead; the attempt is already counted as a failure, and {@link
+     * #recordSuccess} clears it if the password is right. Present = blocked for that long.
      *
      * <p>Check and count are one atomic step on purpose: if the failure were counted only after
      * BCrypt answered, 100 parallel requests would all pass the check first (100 guesses, not 5).
@@ -83,40 +79,66 @@ public class LoginAttemptLimiter {
         return blocked;
     }
 
-    synchronized void recordFailure(String email, String ip) {
+    /** How long this pair is still blocked, or empty if it may try to sign in. */
+    public synchronized Optional<Duration> blockedFor(String email, String ip) {
+        String key = key(email, ip);
+        Instant until = blocks.get(key);
         Instant now = clock.instant();
-        Attempts attempts = byKey.computeIfAbsent(key(email, ip), k -> new Attempts());
-        if (attempts.blockedUntil != null && !now.isBefore(attempts.blockedUntil)) {
-            attempts.blockedUntil = null; // the block is over: counting starts again
+        if (until == null) {
+            return Optional.empty();
         }
+        if (!now.isBefore(until)) {
+            blocks.remove(key); // the block is over: counting starts again
+            return Optional.empty();
+        }
+        return Optional.of(Duration.between(now, until));
+    }
+
+    synchronized void recordFailure(String email, String ip) {
+        String key = key(email, ip);
+        Instant now = clock.instant();
+        Deque<Instant> recent = failures.computeIfAbsent(key, k -> new ArrayDeque<>());
         Instant windowStart = now.minus(WINDOW);
-        while (!attempts.failures.isEmpty()
-                && !attempts.failures.peekFirst().isAfter(windowStart)) {
-            attempts.failures.removeFirst(); // older than 15 minutes: no longer counts
+        while (!recent.isEmpty() && !recent.peekFirst().isAfter(windowStart)) {
+            recent.removeFirst(); // older than 15 minutes: no longer counts
         }
-        attempts.failures.addLast(now);
-        if (attempts.failures.size() >= MAX_FAILURES) {
-            attempts.blockedUntil = now.plus(BLOCK);
-            attempts.failures.clear();
+        recent.addLast(now);
+        if (recent.size() >= MAX_FAILURES) {
+            failures.remove(key);
+            block(key, now.plus(BLOCK), now);
         }
     }
 
-    /** A successful sign-in forgets earlier failures of this pair. */
+    /** A successful sign-in forgets earlier failures of this pair (and a block its own try set). */
     public synchronized void recordSuccess(String email, String ip) {
-        byKey.remove(key(email, ip));
+        String key = key(email, ip);
+        failures.remove(key);
+        blocks.remove(key);
     }
 
-    synchronized int size() {
-        return byKey.size();
+    synchronized int trackedPairs() {
+        return failures.size();
+    }
+
+    synchronized int blockedPairs() {
+        return blocks.size();
+    }
+
+    private void block(String key, Instant until, Instant now) {
+        if (blocks.size() >= maxKeys && !blocks.containsKey(key)) {
+            blocks.values().removeIf(end -> !now.isBefore(end)); // expired first
+            if (blocks.size() >= maxKeys) {
+                blocks.entrySet().stream()
+                        .min(Comparator.comparing(Map.Entry::getValue))
+                        .map(Map.Entry::getKey)
+                        .ifPresent(blocks::remove); // then the one ending soonest
+            }
+        }
+        blocks.put(key, until);
     }
 
     /** Same email rule as sign-in (EmailAddress): trimmed and lower-cased. */
     private static String key(String email, String ip) {
         return email.strip().toLowerCase(Locale.ROOT) + '|' + ip;
-    }
-
-    private static final class Attempts {
-        private final Deque<Instant> failures = new ArrayDeque<>();
-        private Instant blockedUntil;
     }
 }
