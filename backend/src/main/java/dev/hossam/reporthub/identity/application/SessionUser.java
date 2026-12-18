@@ -2,6 +2,7 @@ package dev.hossam.reporthub.identity.application;
 
 import dev.hossam.reporthub.identity.domain.Role;
 import dev.hossam.reporthub.identity.domain.User;
+import dev.hossam.reporthub.shared.security.SignedInUser;
 import java.io.Serial;
 import java.util.Collection;
 import java.util.List;
@@ -20,7 +21,7 @@ import org.springframework.security.core.userdetails.UserDetails;
  * and sites are a snapshot; a change to them ends the user's sessions (D-7), so it never goes
  * stale.
  */
-public final class SessionUser implements UserDetails, CredentialsContainer {
+public final class SessionUser implements SignedInUser, UserDetails, CredentialsContainer {
 
     @Serial private static final long serialVersionUID = 1L;
 
@@ -48,6 +49,7 @@ public final class SessionUser implements UserDetails, CredentialsContainer {
         return new SessionUser(user);
     }
 
+    @Override
     public long id() {
         return id;
     }
@@ -64,14 +66,21 @@ public final class SessionUser implements UserDetails, CredentialsContainer {
         return role;
     }
 
+    @Override
     public Set<Long> siteIds() {
         return Set.copyOf(siteIds);
+    }
+
+    @Override
+    public String roleName() {
+        return role.name();
     }
 
     public List<Long> sortedSiteIds() {
         return List.copyOf(siteIds);
     }
 
+    @Override
     public boolean mustChangePassword() {
         return mustChangePassword;
     }
