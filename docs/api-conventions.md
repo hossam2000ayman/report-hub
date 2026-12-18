@@ -54,6 +54,11 @@ Never a stack trace. `errors[]` appears for validation problems only.
 | 429 | `TOO_MANY_ATTEMPTS` | 5 failed sign-ins for the same email + IP in 15 min; `Retry-After` header in seconds (threat model) |
 | 500 | `INTERNAL_ERROR` | Unexpected; logged with the request ID |
 
+### Field error codes (inside `errors[]` of `VALIDATION_FAILED`)
+Bean Validation names (`NotBlank`, `Size`, …) for plain format problems, plus these business codes:
+`PUT /api/me/password` → `currentPassword`: `WRONG_PASSWORD` · `newPassword`: `TOO_SHORT` (< 10 characters),
+`TOO_LONG` (> 72 bytes in UTF-8), `SAME_AS_CURRENT`.
+
 ### Row error codes (inside `errors[]` of `UPLOAD_VALIDATION_FAILED`)
 `HEADER_MISSING` · `HEADER_UNKNOWN` · `REQUIRED` · `NOT_A_NUMBER` · `NOT_A_DATE` · `BELOW_MIN` · `ABOVE_MAX` ·
 `DATE_OUTSIDE_MONTH` (BR-10) · `TOO_MANY_ROWS` (BR-02) · `BAD_ENCODING` (CSV not UTF-8)

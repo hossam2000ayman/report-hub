@@ -46,6 +46,14 @@ public class ApiClient {
         return send(HttpMethod.POST, path, json, true);
     }
 
+    public Response put(String path, String json) {
+        return send(HttpMethod.PUT, path, json, true);
+    }
+
+    public Response putWithoutCsrf(String path, String json) {
+        return send(HttpMethod.PUT, path, json, false);
+    }
+
     /** A POST that leaves out the CSRF header, like a request forged by another website. */
     public Response postWithoutCsrf(String path, String json) {
         return send(HttpMethod.POST, path, json, false);
