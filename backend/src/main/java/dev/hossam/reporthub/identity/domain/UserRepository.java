@@ -15,4 +15,7 @@ public interface UserRepository {
     Optional<User> findByEmail(EmailAddress email);
 
     long count();
+
+    /** Page {@code page} (0-based) of {@code size} users in the given order, ties broken by id. */
+    UserPage findPage(int page, int size, UserSort sort);
 }

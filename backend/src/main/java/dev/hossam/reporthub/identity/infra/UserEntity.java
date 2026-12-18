@@ -18,6 +18,7 @@ import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.HashSet;
 import java.util.Set;
+import org.hibernate.annotations.BatchSize;
 
 /** JPA mapping of {@link User} to {@code app_user} + {@code user_site} (decision P-1). */
 @Entity
@@ -39,7 +40,9 @@ class UserEntity {
     private boolean mustChangePassword;
 
     // A user has at most a few sites, and every use of a user needs them: load them eagerly.
+    // BatchSize: a page of users loads all their sites in one query, not one query per user.
     @ElementCollection(fetch = FetchType.EAGER)
+    @BatchSize(size = 100)
     @CollectionTable(name = "user_site", joinColumns = @JoinColumn(name = "user_id"))
     @Column(name = "site_id")
     private Set<Long> siteIds = new HashSet<>();
