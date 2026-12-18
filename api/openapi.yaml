@@ -243,9 +243,11 @@ paths:
       tags: [sites]
       operationId: listSites
       summary: Admins see all; others see assigned sites only (BR-05)
+      description: Sorted by code. Without `active`, active and inactive sites are both returned (history views); pickers send `active=true`.
       parameters:
         - name: active
           in: query
+          description: true = active only, false = deactivated only, omitted = both
           schema: { type: boolean }
       responses:
         '200':

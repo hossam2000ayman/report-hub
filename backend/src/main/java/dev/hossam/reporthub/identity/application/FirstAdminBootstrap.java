@@ -1,11 +1,13 @@
 package dev.hossam.reporthub.identity.application;
 
+import dev.hossam.reporthub.audit.application.AuditService;
 import dev.hossam.reporthub.identity.domain.EmailAddress;
 import dev.hossam.reporthub.identity.domain.PasswordPolicy;
 import dev.hossam.reporthub.identity.domain.Role;
 import dev.hossam.reporthub.identity.domain.User;
 import dev.hossam.reporthub.identity.domain.UserRepository;
 import java.time.Clock;
+import java.util.Map;
 import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -14,6 +16,7 @@ import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Decision D-2: on an empty production database, create the first ADMIN from environment variables.
@@ -30,19 +33,24 @@ public class FirstAdminBootstrap implements ApplicationRunner {
     private final PasswordEncoder passwordEncoder;
     private final Clock clock;
     private final BootstrapAdminProperties properties;
+    private final AuditService audit;
 
     public FirstAdminBootstrap(
             UserRepository users,
             PasswordEncoder passwordEncoder,
             Clock clock,
-            BootstrapAdminProperties properties) {
+            BootstrapAdminProperties properties,
+            AuditService audit) {
         this.users = users;
         this.passwordEncoder = passwordEncoder;
         this.clock = clock;
         this.properties = properties;
+        this.audit = audit;
     }
 
+    /** One transaction: the admin and its audit entry (BR-09) are saved together or not at all. */
     @Override
+    @Transactional
     public void run(ApplicationArguments args) {
         if (users.count() > 0) {
             return;
@@ -61,14 +69,21 @@ public class FirstAdminBootstrap implements ApplicationRunner {
                                     + violation);
                 });
         EmailAddress email = EmailAddress.of(properties.adminEmail());
-        users.save(
-                User.newUser(
-                        email,
-                        passwordEncoder.encode(properties.adminInitialPassword()),
-                        "Administrator",
-                        Role.ADMIN,
-                        Set.of(),
-                        clock.instant()));
+        User admin =
+                users.save(
+                        User.newUser(
+                                email,
+                                passwordEncoder.encode(properties.adminInitialPassword()),
+                                "Administrator",
+                                Role.ADMIN,
+                                Set.of(),
+                                clock.instant()));
+        audit.record(
+                null, // the system, not a signed-in user
+                "USER_CREATED",
+                "USER",
+                admin.id(),
+                Map.of("email", email.value(), "role", admin.role().name(), "source", "bootstrap"));
         log.info("Initial admin created for {}", email);
     }
 }
