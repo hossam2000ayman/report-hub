@@ -1,5 +1,7 @@
 package dev.hossam.reporthub.sites.application;
 
+import dev.hossam.reporthub.shared.error.ApiException;
+import dev.hossam.reporthub.shared.error.ErrorCode;
 import dev.hossam.reporthub.shared.security.Roles;
 import dev.hossam.reporthub.shared.security.SignedInUser;
 import dev.hossam.reporthub.sites.domain.Site;
@@ -31,6 +33,25 @@ public class SiteQueries {
             return sites.findAll(active);
         }
         return sites.findByIds(user.siteIds(), active);
+    }
+
+    /**
+     * BR-08: deactivated sites keep their history but take no uploads. F4's upload use case calls
+     * this before reading a file.
+     *
+     * @throws ApiException 404 {@code NOT_FOUND} if the site doesn't exist, 409 {@code
+     *     SITE_INACTIVE} if it is deactivated
+     */
+    public Site requireActive(long siteId) {
+        Site site =
+                sites.findById(siteId)
+                        .orElseThrow(
+                                () -> new ApiException(ErrorCode.NOT_FOUND, "Site not found."));
+        if (!site.active()) {
+            throw new ApiException(
+                    ErrorCode.SITE_INACTIVE, "This site is deactivated and can't receive uploads.");
+        }
+        return site;
     }
 
     /**

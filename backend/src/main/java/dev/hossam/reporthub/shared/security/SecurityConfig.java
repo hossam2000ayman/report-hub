@@ -38,17 +38,26 @@ public class SecurityConfig {
             ProblemAccessDeniedHandler accessDeniedHandler,
             @Qualifier("handlerExceptionResolver") HandlerExceptionResolver exceptionResolver)
             throws Exception {
-        http.authorizeHttpRequests(auth ->
-                        auth.requestMatchers("/actuator/health", "/actuator/health/**")
-                                .permitAll()
-                                .requestMatchers(HttpMethod.POST, "/api/auth/login")
-                                .permitAll()
-                                // Who exactly: @PreAuthorize on each endpoint (P-8), enforced
-                                // by RoleRulesTests. Here only "signed in".
-                                .requestMatchers("/api/**")
-                                .authenticated()
-                                .anyRequest()
-                                .permitAll())
+        http.authorizeHttpRequests(
+                        auth -> {
+                            // Admin-only endpoints answer 403 before the body is read
+                            // (AdminEndpoints).
+                            AdminEndpoints.ALL.forEach(endpoint ->
+                                    auth.requestMatchers(
+                                                    AdminEndpoints.method(endpoint),
+                                                    AdminEndpoints.pattern(endpoint))
+                                            .hasRole(Roles.ADMIN));
+                            auth.requestMatchers("/actuator/health", "/actuator/health/**")
+                                    .permitAll()
+                                    .requestMatchers(HttpMethod.POST, "/api/auth/login")
+                                    .permitAll()
+                                    // Who exactly: @PreAuthorize on each endpoint (P-8), enforced
+                                    // by RoleRulesTests. Here only "signed in".
+                                    .requestMatchers("/api/**")
+                                    .authenticated()
+                                    .anyRequest()
+                                    .permitAll();
+                        })
                 // SPA setup from the Spring Security 7 docs; same repository as the sign-in
                 // endpoint, which issues a new token after sign-in.
                 .csrf(csrf -> csrf.spa().csrfTokenRepository(csrfTokenRepository))
