@@ -1,11 +1,17 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import LanguageSwitch from '@/components/LanguageSwitch.vue'
+import Message from 'primevue/message'
 import { fetchHealth, type HealthStatus } from '@/api/health'
+import { useAuthStore } from '@/stores/auth'
 
 const { t } = useI18n()
+const auth = useAuthStore()
+const route = useRoute()
 const health = ref<HealthStatus | 'CHECKING'>('CHECKING')
+const denied = computed(() => route.query.denied === '1')
+const passwordChanged = computed(() => route.query.passwordChanged === '1')
 
 onMounted(async () => {
   health.value = await fetchHealth()
@@ -13,29 +19,20 @@ onMounted(async () => {
 </script>
 
 <template>
-  <main class="home">
-    <header class="home__header">
-      <h1>{{ t('app.title') }}</h1>
-      <LanguageSwitch />
-    </header>
-    <p>{{ t('app.tagline') }}</p>
-    <p data-test="health">{{ t('health.label', { status: t(`health.${health}`) }) }}</p>
-  </main>
+  <section class="flex flex-col gap-4">
+    <Message v-if="denied" severity="warn" data-test="denied">{{
+      t('errors.ACCESS_DENIED')
+    }}</Message>
+    <Message v-if="passwordChanged" severity="success" data-test="password-changed">
+      {{ t('password.saved') }}
+    </Message>
+
+    <h1 class="text-2xl font-semibold m-0">
+      {{ t('home.welcome', { name: auth.me?.displayName ?? '' }) }}
+    </h1>
+    <p class="text-muted-color m-0">{{ t('home.comingSoon') }}</p>
+    <p class="text-sm text-muted-color m-0" data-test="health">
+      {{ t('health.label', { status: t(`health.${health}`) }) }}
+    </p>
+  </section>
 </template>
-
-<style scoped>
-/* Logical properties only (inline = left/right, flips automatically in RTL). */
-.home {
-  max-inline-size: 48rem;
-  margin-inline: auto;
-  padding-block: 2rem;
-  padding-inline: 1rem;
-}
-
-.home__header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-}
-</style>

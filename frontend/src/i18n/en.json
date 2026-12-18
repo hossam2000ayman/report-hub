@@ -12,5 +12,65 @@
     "UP": "UP",
     "DOWN": "DOWN",
     "UNREACHABLE": "unreachable"
+  },
+  "auth": {
+    "signIn": "Sign in",
+    "signingIn": "Signing in…",
+    "email": "Email",
+    "password": "Password",
+    "signOut": "Sign out",
+    "sessionEnded": "Your session ended. Please sign in again."
+  },
+  "password": {
+    "title": "Change your password",
+    "changeRequired": "Choose a new password to continue.",
+    "current": "Current password",
+    "new": "New password",
+    "repeat": "Repeat new password",
+    "save": "Save password",
+    "saved": "Your password was changed.",
+    "rules": "At least 10 characters.",
+    "mismatch": "The two new passwords are different.",
+    "tooShortClient": "Use at least 10 characters."
+  },
+  "shell": {
+    "menu": "Main menu",
+    "home": "Home",
+    "signedInAs": "Signed in as {name}"
+  },
+  "home": {
+    "welcome": "Welcome, {name}",
+    "comingSoon": "Dashboards, uploads and reports arrive in the next releases."
+  },
+  "notFound": {
+    "title": "Page not found",
+    "back": "Back to home"
+  },
+  "roles": {
+    "ADMIN": "Admin",
+    "UPLOADER": "Uploader",
+    "VIEWER": "Viewer"
+  },
+  "errors": {
+    "BAD_CREDENTIALS": "Email or password is incorrect.",
+    "TOO_MANY_ATTEMPTS": "Too many attempts. Try again in {minutes} minutes.",
+    "NOT_AUTHENTICATED": "Your session ended. Please sign in again.",
+    "ACCESS_DENIED": "You don't have access to this.",
+    "CSRF_INVALID": "Your page was open too long. Reload it and try again.",
+    "PASSWORD_CHANGE_REQUIRED": "Choose a new password to continue.",
+    "VALIDATION_FAILED": "Some fields are invalid.",
+    "SELF_CHANGE_NOT_ALLOWED": "You can't change your own role or deactivate yourself.",
+    "DUPLICATE": "This already exists.",
+    "NOT_FOUND": "Not found.",
+    "INTERNAL_ERROR": "Something went wrong. Please try again.",
+    "NETWORK": "Can't reach the server. Check your connection.",
+    "UNKNOWN": "Something went wrong. Please try again."
+  },
+  "fieldErrors": {
+    "WRONG_PASSWORD": "The current password is incorrect.",
+    "TOO_SHORT": "Use at least 10 characters.",
+    "TOO_LONG": "Too long (at most 72 bytes; an Arabic letter counts as 2).",
+    "SAME_AS_CURRENT": "Choose a password different from the current one.",
+    "NotBlank": "This field is required."
   }
 }
