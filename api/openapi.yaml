@@ -2,6 +2,9 @@ openapi: 3.1.0
 info:
   title: ReportHub API
   version: 0.1.0
+  license:
+    name: MIT
+    identifier: MIT
   description: |
     Release 1.0 contract (Session 3). Conventions: docs/api-conventions.md.
     Auth: session cookie + CSRF header on every POST/PUT (ADR-003). Errors: RFC 9457 problem+json with a stable `code`.
@@ -9,14 +12,23 @@ servers:
   - url: /api
 tags:
   - name: auth
+    description: Sign in, sign out, current user and own password (F1)
   - name: company
+    description: Company name, logo and report settings (F2, US-17)
   - name: users
+    description: User administration, admin only (F1, US-16)
   - name: sites
+    description: Sites and their activation (F2, US-03)
   - name: templates
+    description: Dataset templates with columns and KPIs (F3)
   - name: thresholds
+    description: KPI warning and critical limits (F7)
   - name: uploads
+    description: Monthly file upload, validation and history (F4)
   - name: dashboard
+    description: KPI cards, trends, alerts and missing uploads (F5)
   - name: reports
+    description: Arabic/English PDF reports (F6)
 
 security:
   - session: []
@@ -42,7 +54,7 @@ paths:
               schema: { $ref: '#/components/schemas/Me' }
         '400': { $ref: '#/components/responses/ValidationFailed' }
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '429': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/TooManyAttempts' }
   /auth/logout:
     post:
       tags: [auth]
@@ -50,6 +62,7 @@ paths:
       summary: Sign out and delete the session
       responses:
         '204': { description: Signed out }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /me:
     get:
       tags: [auth]
@@ -73,21 +86,24 @@ paths:
           application/json:
             schema: { $ref: '#/components/schemas/ChangePasswordRequest' }
       responses:
-        '204': { description: Password changed }
+        '204': { description: Password changed; the user's other sessions end }
         '400': { $ref: '#/components/responses/ValidationFailed' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   # ---------------- company (F2, US-17) ----------------
   /company:
     get:
       tags: [company]
       operationId: getCompany
+      summary: Company settings (any signed-in user)
       responses:
         '200':
           description: Company settings
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Company' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
     put:
       tags: [company]
       operationId: updateCompany
@@ -109,6 +125,7 @@ paths:
     get:
       tags: [company]
       operationId: getCompanyLogo
+      summary: Company logo image (404 if none uploaded)
       responses:
         '200':
           description: Logo image
@@ -151,6 +168,8 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/UserPage' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
     post:
       tags: [users]
@@ -168,6 +187,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/User' }
         '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/Conflict' }
   /users/{userId}:
@@ -184,13 +204,15 @@ paths:
             schema: { $ref: '#/components/schemas/UserUpdate' }
       responses:
         '200':
-          description: Updated
+          description: Updated; a change of role, sites or active ends the user's sessions (BR-14)
           content:
             application/json:
               schema: { $ref: '#/components/schemas/User' }
         '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
   /users/{userId}/reset-password:
     parameters:
       - $ref: '#/components/parameters/UserId'
@@ -206,11 +228,14 @@ paths:
               type: object
               required: [temporaryPassword]
               properties:
-                temporaryPassword: { type: string, minLength: 10, maxLength: 128 }
+                temporaryPassword: { type: string, minLength: 10, maxLength: 72, description: 'Max 72 bytes in UTF-8 (BCrypt limit); checked on the server' }
       responses:
-        '204': { description: Password reset; user must change it at next sign-in }
+        '204': { description: Password reset; the user's sessions end and they must change it at next sign-in }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
 
   # ---------------- sites (F2, US-03) ----------------
   /sites:
@@ -230,6 +255,7 @@ paths:
               schema:
                 type: array
                 items: { $ref: '#/components/schemas/Site' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
     post:
       tags: [sites]
       operationId: createSite
@@ -276,6 +302,7 @@ paths:
     get:
       tags: [templates]
       operationId: listTemplates
+      summary: List templates (summary fields only)
       responses:
         '200':
           description: Templates (summary)
@@ -284,6 +311,7 @@ paths:
               schema:
                 type: array
                 items: { $ref: '#/components/schemas/TemplateSummary' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
     post:
       tags: [templates]
       operationId: createTemplate
@@ -308,6 +336,7 @@ paths:
     get:
       tags: [templates]
       operationId: getTemplate
+      summary: One template with columns, KPIs and assigned sites
       responses:
         '200':
           description: Template with columns, KPIs and assigned sites
@@ -356,6 +385,7 @@ paths:
     get:
       tags: [thresholds]
       operationId: listThresholds
+      summary: Thresholds for every KPI of one template
       parameters:
         - name: templateId
           in: query
@@ -369,6 +399,7 @@ paths:
               schema:
                 type: array
                 items: { $ref: '#/components/schemas/KpiThreshold' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /thresholds/{kpiId}:
     parameters:
       - name: kpiId
@@ -440,6 +471,8 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/UploadPage' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /uploads/{uploadId}/history:
     parameters:
       - name: uploadId
@@ -552,7 +585,16 @@ components:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
     Conflict:
-      description: DUPLICATE, TEMPLATE_LOCKED or SITE_INACTIVE
+      description: DUPLICATE, TEMPLATE_LOCKED, SITE_INACTIVE or SELF_CHANGE_NOT_ALLOWED
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    TooManyAttempts:
+      description: TOO_MANY_ATTEMPTS; 5 failed sign-ins for the same email and IP in 15 minutes
+      headers:
+        Retry-After:
+          description: Seconds to wait before trying again
+          schema: { type: integer, minimum: 1 }
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
@@ -608,13 +650,13 @@ components:
       required: [email, password]
       properties:
         email: { type: string, format: email, maxLength: 254 }
-        password: { type: string, maxLength: 128 }
+        password: { type: string, maxLength: 72, description: 'Max 72 bytes in UTF-8 (BCrypt limit)' }
     ChangePasswordRequest:
       type: object
       required: [currentPassword, newPassword]
       properties:
-        currentPassword: { type: string, maxLength: 128 }
-        newPassword: { type: string, minLength: 10, maxLength: 128 }
+        currentPassword: { type: string, maxLength: 72 }
+        newPassword: { type: string, minLength: 10, maxLength: 72, description: 'Max 72 bytes in UTF-8 (BCrypt limit); checked on the server' }
     Me:
       type: object
       required: [id, email, displayName, role, mustChangePassword, siteIds]
@@ -648,7 +690,7 @@ components:
         email: { type: string, format: email, maxLength: 254 }
         displayName: { type: string, minLength: 1, maxLength: 100 }
         role: { $ref: '#/components/schemas/Role' }
-        temporaryPassword: { type: string, minLength: 10, maxLength: 128 }
+        temporaryPassword: { type: string, minLength: 10, maxLength: 72, description: 'Max 72 bytes in UTF-8 (BCrypt limit); checked on the server' }
         siteIds:
           type: array
           items: { type: integer, format: int64 }

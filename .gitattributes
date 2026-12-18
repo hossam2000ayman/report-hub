@@ -4,3 +4,6 @@
 *.pdf binary
 *.png binary
 *.jar binary
+
+# Generated from api/openapi.yaml by `pnpm gen:api`; collapsed in GitHub diffs
+frontend/src/api/schema.d.ts linguist-generated=true

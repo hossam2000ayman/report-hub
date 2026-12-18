@@ -1,0 +1,16 @@
+{
+  "app": {
+    "title": "ReportHub",
+    "tagline": "تقارير المواقع الشهرية، مُتحقَّق منها وجاهزة."
+  },
+  "language": {
+    "switchTo": "English"
+  },
+  "health": {
+    "label": "الخادم: {status}",
+    "CHECKING": "جارٍ الفحص…",
+    "UP": "يعمل",
+    "DOWN": "متوقف",
+    "UNREACHABLE": "غير متاح"
+  }
+}
