@@ -72,6 +72,19 @@ class TemporaryPasswordTests {
         assertThat(omar.post("/api/auth/logout", null).status()).isEqualTo(204); // can still leave
     }
 
+    /**
+     * Security review: the filter must judge the path Spring MVC routes on (decoded), not the raw
+     * URI, or {@code /%61pi/...} (= {@code /api/...}) would slip past it.
+     */
+    @ParameterizedTest(name = "{0}")
+    @CsvSource({"/%61pi/anything-else", "/api/%61nything-else", "/api/me/%70assword"})
+    void US02_encodedPathCannotSkipTheBlock(String rawPath) {
+        var response = omar.getRaw(rawPath);
+
+        assertThat(response.status()).isEqualTo(403);
+        assertThat(response.<String>json("$.code")).isEqualTo("PASSWORD_CHANGE_REQUIRED");
+    }
+
     @Test
     void US02_changingPasswordUnblocks() {
         var change = omar.put("/api/me/password", body(TEMPORARY, NEW_PASSWORD));

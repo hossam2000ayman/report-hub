@@ -12,6 +12,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.web.servlet.HandlerExceptionResolver;
+import org.springframework.web.util.UrlPathHelper;
 
 /**
  * Spec F1 §3: a user with a temporary password may only ask who they are, change the password or
@@ -20,6 +21,11 @@ import org.springframework.web.servlet.HandlerExceptionResolver;
  *
  * <p>Exact method + path, not prefixes, so e.g. {@code GET /api/me/password} stays blocked. Not a
  * Spring bean on purpose (Boot would also register it as a plain servlet filter).
+ *
+ * <p>The path is the <em>decoded</em> one Spring MVC routes on, never the raw URI: otherwise {@code
+ * /%61pi/users} would skip this check and still reach {@code /api/users}. Decoding is safe here
+ * because Spring Security's firewall already rejects encoded {@code /}, {@code ;}, {@code %} and
+ * {@code .} before this filter runs.
  */
 class PasswordChangeRequiredFilter extends OncePerRequestFilter {
 
@@ -40,7 +46,7 @@ class PasswordChangeRequiredFilter extends OncePerRequestFilter {
     protected void doFilterInternal(
             HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
-        String path = request.getRequestURI().substring(request.getContextPath().length());
+        String path = UrlPathHelper.defaultInstance.getPathWithinApplication(request);
         if (mustChangePassword()
                 && path.startsWith("/api/")
                 && !ALLOWED.contains(request.getMethod() + " " + path)) {
