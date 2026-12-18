@@ -5,6 +5,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.logout.HttpStatusReturningLogoutSuccessHandler;
@@ -16,10 +17,13 @@ import org.springframework.security.web.csrf.CsrfTokenRepository;
  * Session sign-in with CSRF protection for the SPA (ADR-003). Every security error is problem+json
  * (401 NOT_AUTHENTICATED, 403 ACCESS_DENIED or CSRF_INVALID).
  *
- * <p>Deny by default: an {@code /api} path not listed here is refused until its feature adds a rule
- * (the role matrix arrives in F1.2).
+ * <p>Two layers (decision P-8): the URL rules below only require a signed-in user for {@code
+ * /api/**}; each endpoint method then says which roles may call it with {@code @PreAuthorize} (see
+ * {@link Roles}). {@code RoleRulesTests} fails the build if an {@code /api} endpoint has no such
+ * rule, which keeps "deny by default" true as the app grows.
  */
 @Configuration
+@EnableMethodSecurity
 public class SecurityConfig {
 
     @Bean
@@ -35,10 +39,10 @@ public class SecurityConfig {
                                 .permitAll()
                                 .requestMatchers(HttpMethod.POST, "/api/auth/login")
                                 .permitAll()
-                                .requestMatchers(HttpMethod.GET, "/api/me")
-                                .authenticated()
+                                // Who exactly: @PreAuthorize on each endpoint (P-8), enforced
+                                // by RoleRulesTests. Here only "signed in".
                                 .requestMatchers("/api/**")
-                                .denyAll()
+                                .authenticated()
                                 .anyRequest()
                                 .permitAll())
                 // SPA setup from the Spring Security 7 docs; same repository as the sign-in

@@ -46,6 +46,24 @@ spring:
     url: jdbc:postgresql://localhost:${DB_PORT:5432}/${DB_NAME:reporthub}
     username: ${DB_USER:reporthub}
     password: ${DB_PASSWORD}
+# Local only: extra Actuator endpoints so the spring-boot-runtime MCP can inspect the running app
+# (beans, URL mappings, auto-config decisions, settings, loggers). Never in prod. Values in env and
+# configprops stay masked (Spring Boot's default).
+# Three guards, because they need no sign-in:
+#   1. own port bound to this machine only (127.0.0.1:8081); the app itself stays on :8080
+#   2. LocalhostOnlyFilter refuses any Host other than localhost / 127.0.0.1 (DNS rebinding)
+#   3. read-only: loggers can be read but not changed; no thread dump
+management:
+  server:
+    address: 127.0.0.1
+    port: 8081
+  endpoints:
+    web:
+      exposure:
+        include: health, info, beans, mappings, conditions, configprops, env, loggers, metrics
+  endpoint:
+    loggers:
+      access: read-only
 
 ---
 # Production (Render + Neon, ADR-007): everything from environment variables
