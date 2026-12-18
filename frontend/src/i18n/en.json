@@ -46,6 +46,38 @@
     "title": "Page not found",
     "back": "Back to home"
   },
+  "common": {
+    "save": "Save",
+    "cancel": "Cancel",
+    "close": "Close"
+  },
+  "users": {
+    "title": "Users",
+    "create": "Create user",
+    "edit": "Edit user",
+    "displayName": "Name",
+    "role": "Role",
+    "sites": "Sites",
+    "allSites": "All sites",
+    "active": "Active",
+    "activeYes": "Active",
+    "activeNo": "Deactivated",
+    "createdAt": "Created",
+    "actions": "Actions",
+    "empty": "No users yet.",
+    "temporaryPassword": "Temporary password",
+    "generate": "Generate a new password",
+    "copy": "Copy the password",
+    "copyNow": "Copy it now and give it to the user: it is never shown again. They must change it at first sign-in.",
+    "selfHint": "You can't change your own role or deactivate yourself.",
+    "noSitesWarning": "Without sites this user sees no data until you assign some.",
+    "adminSeesAll": "Admins see all sites.",
+    "created": "{name} was created.",
+    "saved": "{name} was saved.",
+    "resetPassword": "Reset password",
+    "resetConfirm": "Give {name} this new temporary password? Their current sessions end and they must change it at next sign-in.",
+    "resetDone": "Done. Give this temporary password to {name}."
+  },
   "roles": {
     "ADMIN": "Admin",
     "UPLOADER": "Uploader",
@@ -71,6 +103,8 @@
     "TOO_SHORT": "Use at least 10 characters.",
     "TOO_LONG": "Too long (at most 72 bytes; an Arabic letter counts as 2).",
     "SAME_AS_CURRENT": "Choose a password different from the current one.",
+    "INVALID_EMAIL": "Enter a valid email address.",
+    "UNKNOWN_OR_INACTIVE_SITE": "Some of these sites don't exist or are deactivated.",
     "NotBlank": "This field is required."
   }
 }
