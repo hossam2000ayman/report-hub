@@ -10,6 +10,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatusCode;
+import org.springframework.http.MediaType;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.test.context.ActiveProfiles;
@@ -52,11 +53,24 @@ class WalkingSkeletonTests {
         assertThat(response.getBody()).contains("\"status\":\"UP\"");
     }
 
+    /** Decision P-3: anonymous → 401 NOT_AUTHENTICATED as problem+json (was a bare 403 in T0). */
     @Test
     void T0_apiIsDeniedUntilLoginExists() {
-        var response = client().get().uri("/api/anything").retrieve().toBodilessEntity();
+        var response = client().get().uri("/api/anything").retrieve().toEntity(String.class);
+
+        assertThat(response.getStatusCode().value()).isEqualTo(401);
+        assertThat(response.getHeaders().getContentType())
+                .isEqualTo(MediaType.APPLICATION_PROBLEM_JSON);
+        assertThat(response.getBody()).contains("\"code\":\"NOT_AUTHENTICATED\"");
+    }
+
+    /** A POST without the CSRF token is refused before anything else (threat model: CSRF). */
+    @Test
+    void CSRF_postWithoutTokenIs403CsrfInvalid() {
+        var response = client().post().uri("/api/anything").retrieve().toEntity(String.class);
 
         assertThat(response.getStatusCode().value()).isEqualTo(403);
+        assertThat(response.getBody()).contains("\"code\":\"CSRF_INVALID\"");
     }
 
     @Test

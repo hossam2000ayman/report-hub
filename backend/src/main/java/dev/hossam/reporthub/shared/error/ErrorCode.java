@@ -1,0 +1,52 @@
+package dev.hossam.reporthub.shared.error;
+
+import java.net.URI;
+import java.util.Locale;
+import org.springframework.http.HttpStatus;
+
+/**
+ * The stable error codes of docs/api-conventions.md. The SPA translates the {@code code}, so a code
+ * never changes meaning once released; add new ones instead.
+ */
+public enum ErrorCode {
+    VALIDATION_FAILED(HttpStatus.BAD_REQUEST, "Request is invalid"),
+    NOT_AUTHENTICATED(HttpStatus.UNAUTHORIZED, "Not authenticated"),
+    BAD_CREDENTIALS(HttpStatus.UNAUTHORIZED, "Email or password is incorrect"),
+    ACCESS_DENIED(HttpStatus.FORBIDDEN, "Access denied"),
+    SITE_NOT_ASSIGNED(HttpStatus.FORBIDDEN, "Site not assigned to you"),
+    CSRF_INVALID(HttpStatus.FORBIDDEN, "Missing or invalid CSRF token"),
+    PASSWORD_CHANGE_REQUIRED(HttpStatus.FORBIDDEN, "Password change required"),
+    NOT_FOUND(HttpStatus.NOT_FOUND, "Not found"),
+    DUPLICATE(HttpStatus.CONFLICT, "Already exists"),
+    TEMPLATE_LOCKED(HttpStatus.CONFLICT, "Template columns are locked"),
+    SITE_INACTIVE(HttpStatus.CONFLICT, "Site is inactive"),
+    SELF_CHANGE_NOT_ALLOWED(HttpStatus.CONFLICT, "You can't change your own role or status"),
+    FILE_TOO_LARGE(HttpStatus.CONTENT_TOO_LARGE, "File is too large"),
+    UNSUPPORTED_FILE_TYPE(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "Unsupported file type"),
+    UPLOAD_VALIDATION_FAILED(HttpStatus.UNPROCESSABLE_CONTENT, "Upload validation failed"),
+    TOO_MANY_ATTEMPTS(HttpStatus.TOO_MANY_REQUESTS, "Too many attempts"),
+    INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "Internal error");
+
+    private final HttpStatus status;
+    private final String title;
+
+    ErrorCode(HttpStatus status, String title) {
+        this.status = status;
+        this.title = title;
+    }
+
+    public HttpStatus status() {
+        return status;
+    }
+
+    public String title() {
+        return title;
+    }
+
+    /** e.g. {@code https://reporthub.dev/problems/not-authenticated} */
+    public URI type() {
+        return URI.create(
+                "https://reporthub.dev/problems/"
+                        + name().toLowerCase(Locale.ROOT).replace('_', '-'));
+    }
+}

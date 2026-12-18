@@ -8,34 +8,43 @@ import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.web.SecurityFilterChain;
 
 /**
- * T0 placeholder: only the health endpoint and the SPA are public, everything else is denied.
+ * Until F1.1b: only the health endpoint and the SPA are public, every {@code /api/**} call is
+ * denied, and every security error is problem+json (401 NOT_AUTHENTICATED, 403 ACCESS_DENIED or
+ * CSRF_INVALID).
  *
- * <p>F1.1 replaces this with session login, CSRF and the role matrix (ADR-003). Denying by default
- * means nothing is accidentally open while there is no login yet.
+ * <p>F1.1b adds session login and the SPA CSRF setup (ADR-003); F1.2 the role matrix. Denying by
+ * default means nothing is accidentally open while there is no login yet.
  */
 @Configuration
 public class SecurityConfig {
 
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    SecurityFilterChain securityFilterChain(
+            HttpSecurity http,
+            ProblemAuthenticationEntryPoint authenticationEntryPoint,
+            ProblemAccessDeniedHandler accessDeniedHandler)
+            throws Exception {
         http.authorizeHttpRequests(auth ->
-                auth.requestMatchers("/actuator/health", "/actuator/health/**")
-                        .permitAll()
-                        .requestMatchers("/api/**")
-                        .denyAll()
-                        .anyRequest()
-                        .permitAll());
+                        auth.requestMatchers("/actuator/health", "/actuator/health/**")
+                                .permitAll()
+                                .requestMatchers("/api/**")
+                                .denyAll()
+                                .anyRequest()
+                                .permitAll())
+                .exceptionHandling(e ->
+                        e.authenticationEntryPoint(authenticationEntryPoint)
+                                .accessDeniedHandler(accessDeniedHandler));
         return http.build();
     }
 
     /**
-     * No users until F1.1. Without this bean Spring Boot creates a default "user" account and logs
-     * its generated password at startup, which breaks the "never log passwords" rule.
+     * No sign-in until F1.1b. Without this bean Spring Boot creates a default "user" account and
+     * logs its generated password at startup, which breaks the "never log passwords" rule.
      */
     @Bean
     UserDetailsService noUsersYet() {
         return username -> {
-            throw new UsernameNotFoundException("No users until F1.1");
+            throw new UsernameNotFoundException("No sign-in until F1.1b");
         };
     }
 }

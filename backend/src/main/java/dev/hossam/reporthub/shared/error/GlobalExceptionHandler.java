@@ -1,0 +1,100 @@
+package dev.hossam.reporthub.shared.error;
+
+import java.util.List;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatusCode;
+import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.web.csrf.CsrfException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
+
+/**
+ * Turns every exception into RFC 9457 problem+json with a stable {@code code}.
+ *
+ * <p>Spring MVC's own errors (bad JSON, unknown path, wrong method...) are built by the parent
+ * class; {@link #createResponseEntity} adds our code to them. Security errors arrive here too:
+ * {@code shared.security} hands them over, so there is only one error format.
+ */
+@RestControllerAdvice
+public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
+
+    private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
+    @ExceptionHandler(ApiException.class)
+    ResponseEntity<ProblemDetail> handleApi(ApiException ex) {
+        return respond(Problems.of(ex.code(), ex.getMessage(), ex.errors()));
+    }
+
+    @ExceptionHandler(AuthenticationException.class)
+    ResponseEntity<ProblemDetail> handleNotAuthenticated(AuthenticationException ex) {
+        return respond(Problems.of(ErrorCode.NOT_AUTHENTICATED, "Sign in to continue."));
+    }
+
+    @ExceptionHandler(CsrfException.class)
+    ResponseEntity<ProblemDetail> handleCsrf(CsrfException ex) {
+        return respond(Problems.of(ErrorCode.CSRF_INVALID, "Missing or invalid CSRF token."));
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    ResponseEntity<ProblemDetail> handleAccessDenied(AccessDeniedException ex) {
+        return respond(Problems.of(ErrorCode.ACCESS_DENIED, "You don't have access to this."));
+    }
+
+    /** Anything unexpected: log it with the stack trace, but never send internals to the client. */
+    @ExceptionHandler(Exception.class)
+    ResponseEntity<ProblemDetail> handleUnexpected(Exception ex) {
+        log.error("Unexpected error", ex);
+        return respond(Problems.of(ErrorCode.INTERNAL_ERROR, "Something went wrong."));
+    }
+
+    /** Bean Validation on a request body: one {@code errors[]} entry per invalid field. */
+    @Override
+    protected ResponseEntity<Object> handleMethodArgumentNotValid(
+            MethodArgumentNotValidException ex,
+            HttpHeaders headers,
+            HttpStatusCode status,
+            WebRequest request) {
+        List<FieldProblem> errors =
+                ex.getBindingResult().getFieldErrors().stream()
+                        .map(e ->
+                                new FieldProblem(e.getField(), e.getCode(), e.getDefaultMessage()))
+                        .toList();
+        ProblemDetail problem =
+                Problems.of(ErrorCode.VALIDATION_FAILED, "Some fields are invalid.", errors);
+        return new ResponseEntity<>(problem, headers, problem.getStatus());
+    }
+
+    /** Spring MVC's built-in errors get our type, title and code too. */
+    @Override
+    protected ResponseEntity<Object> createResponseEntity(
+            Object body, HttpHeaders headers, HttpStatusCode statusCode, WebRequest request) {
+        if (body instanceof ProblemDetail problem && problem.getProperties() == null) {
+            Problems.withCode(problem, codeFor(statusCode), List.of());
+        }
+        return super.createResponseEntity(body, headers, statusCode, request);
+    }
+
+    private static ErrorCode codeFor(HttpStatusCode status) {
+        return switch (status.value()) {
+            case 404 -> ErrorCode.NOT_FOUND;
+            case 413 -> ErrorCode.FILE_TOO_LARGE;
+            case 415 -> ErrorCode.UNSUPPORTED_FILE_TYPE;
+            default ->
+                    status.is5xxServerError()
+                            ? ErrorCode.INTERNAL_ERROR
+                            : ErrorCode.VALIDATION_FAILED; // other 4xx: the request itself is wrong
+        };
+    }
+
+    private static ResponseEntity<ProblemDetail> respond(ProblemDetail problem) {
+        return ResponseEntity.status(problem.getStatus()).body(problem);
+    }
+}

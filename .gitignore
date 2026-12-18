@@ -28,6 +28,12 @@ playwright-report/
 # --- IDEs / OS ---
 .idea/
 *.iml
+# Eclipse / VS Code Java extension (Buildship) files
+bin/
+.classpath
+.project
+.settings/
+.factorypath
 .vscode/*
 !.vscode/extensions.json
 .DS_Store

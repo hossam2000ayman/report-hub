@@ -56,7 +56,8 @@ class SpaFallbackTests {
     void T0_apiPathsNeverFallBackToTheSpa() {
         var response = client().get().uri("/api/anything").retrieve().toEntity(String.class);
 
-        assertThat(response.getStatusCode().value()).isEqualTo(403);
+        // 401 since F1.1a (decision P-3: anonymous → NOT_AUTHENTICATED); was 403 in T0.
+        assertThat(response.getStatusCode().value()).isEqualTo(401);
         assertThat(response.getBody()).doesNotContain("spa-index");
     }
 }
