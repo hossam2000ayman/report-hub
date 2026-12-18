@@ -35,6 +35,15 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return respond(Problems.of(ex.code(), ex.getMessage(), ex.errors()));
     }
 
+    /** 429 with {@code Retry-After} in seconds (api-conventions, spec F1 §3 rate limit). */
+    @ExceptionHandler(TooManyAttemptsException.class)
+    ResponseEntity<ProblemDetail> handleTooManyAttempts(TooManyAttemptsException ex) {
+        ProblemDetail problem = Problems.of(ex.code(), ex.getMessage());
+        return ResponseEntity.status(problem.getStatus())
+                .header(HttpHeaders.RETRY_AFTER, String.valueOf(ex.retryAfterSeconds()))
+                .body(problem);
+    }
+
     /**
      * Wrong password, unknown email and deactivated user (BR-14) get the very same answer, so
      * nobody can find out which emails have accounts.
