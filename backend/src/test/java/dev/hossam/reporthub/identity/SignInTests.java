@@ -3,6 +3,7 @@ package dev.hossam.reporthub.identity;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import dev.hossam.reporthub.ApiClient;
+import dev.hossam.reporthub.TestDatabase;
 import dev.hossam.reporthub.TestcontainersConfiguration;
 import dev.hossam.reporthub.identity.domain.EmailAddress;
 import dev.hossam.reporthub.identity.domain.Role;
@@ -43,9 +44,7 @@ class SignInTests {
 
     @BeforeEach
     void cleanDatabase() {
-        jdbc.sql("delete from spring_session").update();
-        jdbc.sql("delete from user_site").update();
-        jdbc.sql("delete from app_user").update();
+        TestDatabase.deleteUsers(jdbc);
         jdbc.sql("delete from site").update();
         w3 =
                 jdbc.sql(

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import dev.hossam.reporthub.ApiClient;
 import dev.hossam.reporthub.MutableClock;
+import dev.hossam.reporthub.TestDatabase;
 import dev.hossam.reporthub.TestcontainersConfiguration;
 import dev.hossam.reporthub.identity.domain.EmailAddress;
 import dev.hossam.reporthub.identity.domain.Role;
@@ -56,9 +57,7 @@ class SessionEndTests {
     @BeforeEach
     void signInSara() {
         clock.set(MORNING);
-        jdbc.sql("delete from spring_session").update();
-        jdbc.sql("delete from user_site").update();
-        jdbc.sql("delete from app_user").update();
+        TestDatabase.deleteUsers(jdbc);
         users.save(
                 User.newUser(
                         EmailAddress.of("sara@acme.test"),

@@ -1,0 +1,45 @@
+package dev.hossam.reporthub.sites.application;
+
+import dev.hossam.reporthub.shared.security.Roles;
+import dev.hossam.reporthub.shared.security.SignedInUser;
+import dev.hossam.reporthub.sites.domain.Site;
+import dev.hossam.reporthub.sites.domain.SiteRepository;
+import java.util.Collection;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Read side of sites, used by the sites API and by other modules (e.g. identity checks the site ids
+ * of a user). BR-05: the filter by the user's sites happens in the query, never only in the UI.
+ */
+@Service
+@Transactional(readOnly = true)
+public class SiteQueries {
+
+    private final SiteRepository sites;
+
+    public SiteQueries(SiteRepository sites) {
+        this.sites = sites;
+    }
+
+    /** ADMIN: every site; others: only their assigned sites (BR-05). Sorted by code. */
+    public List<Site> listVisible(SignedInUser user, Boolean active) {
+        if (Roles.ADMIN.equals(user.roleName())) {
+            return sites.findAll(active);
+        }
+        return sites.findByIds(user.siteIds(), active);
+    }
+
+    /**
+     * The ids that are not existing, active sites, in the order given (empty = all fine). Used to
+     * refuse assigning a user to a missing or deactivated site.
+     */
+    public Set<Long> unknownOrInactive(Collection<Long> ids) {
+        Set<Long> wanted = new LinkedHashSet<>(ids);
+        wanted.removeAll(sites.activeIdsAmong(wanted));
+        return wanted;
+    }
+}

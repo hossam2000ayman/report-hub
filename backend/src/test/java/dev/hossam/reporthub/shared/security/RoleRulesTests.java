@@ -3,6 +3,7 @@ package dev.hossam.reporthub.shared.security;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import dev.hossam.reporthub.ApiClient;
+import dev.hossam.reporthub.TestDatabase;
 import dev.hossam.reporthub.TestcontainersConfiguration;
 import dev.hossam.reporthub.identity.domain.EmailAddress;
 import dev.hossam.reporthub.identity.domain.Role;
@@ -70,9 +71,7 @@ class RoleRulesTests {
 
     @BeforeEach
     void oneUserPerRole() {
-        jdbc.sql("delete from spring_session").update();
-        jdbc.sql("delete from user_site").update();
-        jdbc.sql("delete from app_user").update();
+        TestDatabase.deleteUsers(jdbc);
         for (Role role : Role.values()) {
             User user =
                     User.newUser(
@@ -124,6 +123,10 @@ class RoleRulesTests {
         "UPLOADER,  GET,    /api/test/admin-only, 403",
         "ADMIN,     GET,    /api/test/admin-only, 200",
         // 400 = allowed in (the empty body is then refused by validation)
+        "anonymous, GET,    /api/sites,           401",
+        "VIEWER,    GET,    /api/sites,           200",
+        "UPLOADER,  GET,    /api/sites,           200",
+        "ADMIN,     GET,    /api/sites,           200",
         "anonymous, PUT,    /api/me/password,     401",
         "VIEWER,    PUT,    /api/me/password,     400",
         "UPLOADER,  PUT,    /api/me/password,     400",
