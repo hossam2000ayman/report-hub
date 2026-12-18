@@ -35,7 +35,7 @@
 | F1.4 | Frontend: S-01 sign-in, auth store, route guards, change-password page, AR/EN switch, app shell (RTL layout) | 6 | | ☐ |
 | F1.5 | Frontend: S-06 users list, create/edit dialog, role + site assignment | 5 | | ☐ |
 
-## F2 — Sites & company settings (US-03, US-17 · BR-05, BR-08)
+## F2 — Sites & company settings (US-03, US-17 · BR-05, BR-08) · spec: `docs/specs/F2-sites-and-company-settings.md`
 
 | ID | Task | Est (h) | Actual | Status |
 |---|---|---:|---:|---|
@@ -43,25 +43,27 @@
 | F2.2 | Company settings API + logo upload (PNG/JPEG ≤ 1 MB) | 3 | | ☐ |
 | F2.3 | Frontend: S-05 sites, S-09 company settings | 5 | | ☐ |
 
-## F3 — Dataset templates (US-04, US-05 · BR-11, BR-13)
+## F3 — Dataset templates (US-04, US-05 · BR-11, BR-13) · spec: `docs/specs/F3-dataset-templates.md`
 
 | ID | Task | Est (h) | Actual | Status |
 |---|---|---:|---:|---|
-| F3.1 | Migration V4; template domain (columns, KPIs, row limits, assigned sites) + definition validation; templates API; column lock `TEMPLATE_LOCKED` (BR-11) | 6 | | ☐ |
+| F3.1a | Migration V5; template domain (columns, KPIs, row limits, assigned sites) + definition validation + column-lock diff; unit tests (spec D-10) | 3 | | ☐ |
+| F3.1b | Templates API; column lock `TEMPLATE_LOCKED` (BR-11) with row lock; `TemplateKpisChanged` event; audit | 3 | | ☐ |
 | F3.2 | Download empty Excel template, AR/EN headers (US-05), streaming writer (SXSSF) | 3 | | ☐ |
 | F3.3 | Frontend: S-04 templates list + editor (columns, KPIs, sites), locked state | 7 | | ☐ |
 
-## F4 — Upload & validation (US-06…US-08 · BR-01…BR-04, BR-08, BR-10) — **risk #1**
+## F4 — Upload & validation (US-06…US-08 · BR-01…BR-04, BR-08, BR-10) — **risk #1** · spec: `docs/specs/F4-upload-and-validation.md`
 
 | ID | Task | Est (h) | Actual | Status |
 |---|---|---:|---:|---|
 | F4.1 | Pure domain validators: header matching AR/EN (BR-03), row rules (types, required, min/max, BR-10 dates in month), collect **all** errors; unit tests only | 6 | | ☐ |
 | F4.2 | Streaming parsers: POI SAX for `.xlsx` (first sheet), Commons CSV (UTF-8 ± BOM); limits 10 MB / 50k rows; zip-bomb guard; **10 MB file with `-Xmx384m` test** | 7 | | ☐ |
-| F4.3 | Migrations V5–V6; upload use case in one transaction: supersede old (BR-01), batch insert rows (JdbcClient), KPI calculation (domain), severity, audit; `POST /api/uploads` (201 / 422) | 7 | | ☐ |
+| F4.3a | Migrations V6–V7 (`kpi_value` with roll-up parts); analytics KPI accumulators + severity (domain); `KpiService`; `UploadRows` port (spec D-9) | 3 | | ☐ |
+| F4.3b | Upload use case: two passes, supersede old (BR-01), batch insert rows, KPIs, audit; `POST /api/uploads` (201 / 422) | 4 | | ☐ |
 | F4.4 | Uploads list (paged) + history API (US-08) | 3 | | ☐ |
 | F4.5 | Frontend: S-03 upload (site/template/month, drag-drop, progress, full error list, history) | 6 | | ☐ |
 
-## F5 — Dashboard (US-09…US-11 · BR-05, BR-13 · NFR-01) — **risk #3**
+## F5 — Dashboard (US-09…US-11 · BR-05, BR-13 · NFR-01) — **risk #3** · spec: `docs/specs/F5-dashboard.md`
 
 | ID | Task | Est (h) | Actual | Status |
 |---|---|---:|---:|---|
@@ -69,18 +71,19 @@
 | F5.2 | Demo seed: 13 warehouses, Climate + Branch Sales templates, 24 months, demo users (`local`/`demo` profiles) | 4 | | ☐ |
 | F5.3 | Frontend: S-02 filters, KPI cards, ECharts trend + site comparison (RTL), alerts panel, missing uploads | 8 | | ☐ |
 
-## F7 — Thresholds & alerts (US-13, US-14 · BR-06, BR-12)
+## F7 — Thresholds & alerts (US-13, US-14 · BR-06, BR-12) · spec: `docs/specs/F7-thresholds-and-alerts.md`
 
 | ID | Task | Est (h) | Actual | Status |
 |---|---|---:|---:|---|
 | F7.1 | Thresholds API; severity rule (BR-06, ABOVE/BELOW) in domain; recalculate stored severities on change (BR-12) | 4 | | ☐ |
 | F7.2 | Frontend: S-08 thresholds; alert badges + list after upload | 5 | | ☐ |
 
-## F6 — PDF report (US-12 · NFR-03) — **risk #2** (de-risked by the Session 3B spike)
+## F6 — PDF report (US-12 · NFR-03) — **risk #2** (de-risked by the Session 3B spike) · spec: `docs/specs/F6-pdf-report.md`
 
 | ID | Task | Est (h) | Actual | Status |
 |---|---|---:|---:|---|
-| F6.1 | Report service: Thymeleaf template (AR/EN), OpenHTMLtoPDF + bundled Noto Arabic font, JFreeChart SVG charts (spike rules), outlier table; `POST /api/reports` | 8 | | ☐ |
+| F6.1a | Report without charts: Thymeleaf template (AR/EN), OpenHTMLtoPDF + bundled Noto fonts, outlier table, throttle; `POST /api/reports` (spec D-6) | 5 | | ☐ |
+| F6.1b | JFreeChart SVG charts (spike rules), memory/time check with `-Xmx384m` | 3 | | ☐ |
 | F6.2 | Frontend: S-07 report form (language, period, sites) + download | 3 | | ☐ |
 
 ## After the features (Phases 6–8)
