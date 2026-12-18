@@ -181,6 +181,34 @@ class LoginAttemptLimiterTest {
         assertThat(limiter.tryAttempt("someone-new@acme.test", "198.51.100.7")).isEmpty();
     }
 
+    /**
+     * Security review: a shared office IP must not lock out its own people. A pair that signed in
+     * successfully from this IP before skips the IP cap (its own pair limit still applies).
+     */
+    @Test
+    void TOO_MANY_ATTEMPTS_knownPairSkipsTheIpCap() {
+        limiter.tryAttempt("sara@acme.test", IP);
+        limiter.recordSuccess("sara@acme.test", IP); // sara signed in from here before
+        for (int i = 0; i < LoginAttemptLimiter.MAX_BLOCKS_PER_IP; i++) {
+            fail(5, "victim-" + i + "@acme.test");
+        }
+
+        assertThat(limiter.tryAttempt("sara@acme.test", IP)).isEmpty();
+        assertThat(limiter.tryAttempt("someone-new@acme.test", IP)).isPresent();
+    }
+
+    @Test
+    void TOO_MANY_ATTEMPTS_knownPairIsForgottenAfter30Days() {
+        limiter.tryAttempt("sara@acme.test", IP);
+        limiter.recordSuccess("sara@acme.test", IP);
+        clock.advance(LoginAttemptLimiter.KNOWN_PAIR_TTL.plusSeconds(1));
+        for (int i = 0; i < LoginAttemptLimiter.MAX_BLOCKS_PER_IP; i++) {
+            fail(5, "victim-" + i + "@acme.test");
+        }
+
+        assertThat(limiter.tryAttempt("sara@acme.test", IP)).isPresent();
+    }
+
     @Test
     void TOO_MANY_ATTEMPTS_ipBlockEndsWhenItsBlocksExpire() {
         for (int i = 0; i < LoginAttemptLimiter.MAX_BLOCKS_PER_IP; i++) {
