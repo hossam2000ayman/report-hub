@@ -1,11 +1,21 @@
-/* Global base styles. Use CSS logical properties (margin-inline, padding-block…) so RTL works. */
+/*
+ * Tailwind 4 + the official PrimeUI plugin: PrimeVue's theme colours become utilities
+ * (bg-primary, text-muted-color, border-surface…). PrimeVue's own CSS sits in a layer before
+ * Tailwind's utilities, so utilities can override components without !important.
+ *
+ * RTL: use logical utilities and properties only (ms-/me-, ps-/pe-, start/end, margin-inline…);
+ * they flip automatically when <html dir="rtl"> (set by setLocale in src/i18n).
+ */
+@import 'tailwindcss';
+@import 'tailwindcss-primeui';
+
 :root {
   font-family: system-ui, 'Segoe UI', Tahoma, Arial, sans-serif;
   line-height: 1.5;
-  color: #1f2937;
-  background: #f9fafb;
 }
 
 body {
   margin: 0;
+  background: var(--p-surface-50);
+  color: var(--p-text-color);
 }
