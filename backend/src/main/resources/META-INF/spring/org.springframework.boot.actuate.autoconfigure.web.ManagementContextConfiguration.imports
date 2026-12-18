@@ -1,0 +1,2 @@
+# Configuration for the separate management server (local profile, 127.0.0.1:8081)
+dev.hossam.reporthub.shared.web.LocalManagementSecurityConfiguration

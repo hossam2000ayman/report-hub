@@ -58,9 +58,9 @@ cp infra/.env.example infra/.env
 docker compose -f infra/docker-compose.yml up -d --wait
 # backend (from backend/) — tests need Docker running (Testcontainers)
 ./gradlew spotlessApply build    # format, compile, all tests
-./gradlew bootRun                # http://localhost:8080/actuator/health (profile "local", reads ../infra/.env)
+./gradlew bootRun                # app on :8080; Actuator on 127.0.0.1:8081 (profile "local", reads ../infra/.env)
 # frontend (from repo root); first time: pnpm -C frontend install
-pnpm -C frontend dev             # http://localhost:5173, proxies /api and /actuator to :8080
+pnpm -C frontend dev             # http://localhost:5173, proxies /api to :8080 and /actuator to 127.0.0.1:8081
 pnpm -C frontend format          # Prettier
 pnpm -C frontend lint            # oxlint + ESLint (auto-fix)
 pnpm -C frontend test            # Vitest, once
