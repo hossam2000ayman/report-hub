@@ -123,11 +123,16 @@ class RoleRulesTests {
         "VIEWER,    GET,    /api/test/admin-only, 403",
         "UPLOADER,  GET,    /api/test/admin-only, 403",
         "ADMIN,     GET,    /api/test/admin-only, 200",
+        // 400 = allowed in (the empty body is then refused by validation)
+        "anonymous, PUT,    /api/me/password,     401",
+        "VIEWER,    PUT,    /api/me/password,     400",
+        "UPLOADER,  PUT,    /api/me/password,     400",
+        "ADMIN,     PUT,    /api/me/password,     400",
     })
     void BR05_roleMatrix(String who, String method, String path, int status) {
         ApiClient api = clientFor(who);
 
-        var response = api.get(path); // only GET rows so far; F1.2-2 and F1.3 add the others
+        var response = method.equals("PUT") ? api.put(path, "{}") : api.get(path);
 
         assertThat(response.status()).isEqualTo(status);
         if (status == 403) {
@@ -146,7 +151,9 @@ class RoleRulesTests {
 
     private ApiClient clientFor(String who) {
         ApiClient api = new ApiClient(port);
-        if (!who.equals("anonymous")) {
+        if (who.equals("anonymous")) {
+            api.get("/api/me"); // CSRF token, like the SPA on start; then the 401 is about sign-in
+        } else {
             assertThat(api.signIn(who.toLowerCase() + "@acme.test", PASSWORD).status())
                     .isEqualTo(200);
         }

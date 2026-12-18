@@ -1,6 +1,7 @@
 package dev.hossam.reporthub.shared.security;
 
 import java.time.Clock;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -8,10 +9,12 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.security.web.authentication.logout.HttpStatusReturningLogoutSuccessHandler;
 import org.springframework.security.web.context.SecurityContextHolderFilter;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRepository;
+import org.springframework.web.servlet.HandlerExceptionResolver;
 
 /**
  * Session sign-in with CSRF protection for the SPA (ADR-003). Every security error is problem+json
@@ -32,7 +35,8 @@ public class SecurityConfig {
             CsrfTokenRepository csrfTokenRepository,
             Clock clock,
             ProblemAuthenticationEntryPoint authenticationEntryPoint,
-            ProblemAccessDeniedHandler accessDeniedHandler)
+            ProblemAccessDeniedHandler accessDeniedHandler,
+            @Qualifier("handlerExceptionResolver") HandlerExceptionResolver exceptionResolver)
             throws Exception {
         http.authorizeHttpRequests(auth ->
                         auth.requestMatchers("/actuator/health", "/actuator/health/**")
@@ -61,6 +65,11 @@ public class SecurityConfig {
                 // The working-day limit: 8 h after sign-in, checked once the session is loaded.
                 .addFilterAfter(
                         new AbsoluteSessionTimeoutFilter(clock), SecurityContextHolderFilter.class)
+                // Temporary password: only "who am I", "change it" and "sign out" (spec F1 §3).
+                // After the authorization step, so anonymous calls still get 401 first.
+                .addFilterAfter(
+                        new PasswordChangeRequiredFilter(exceptionResolver),
+                        AuthorizationFilter.class)
                 .exceptionHandling(e ->
                         e.authenticationEntryPoint(authenticationEntryPoint)
                                 .accessDeniedHandler(accessDeniedHandler));

@@ -1,6 +1,7 @@
 package dev.hossam.reporthub;
 
 import com.jayway.jsonpath.JsonPath;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -17,10 +18,12 @@ import org.springframework.web.client.RestClient;
 public class ApiClient {
 
     private final RestClient http;
+    private final String baseUrl;
     private final Map<String, String> cookies = new LinkedHashMap<>();
 
     public ApiClient(int port) {
-        this.http = RestClient.builder().baseUrl("http://localhost:" + port).build();
+        this.baseUrl = "http://localhost:" + port;
+        this.http = RestClient.builder().baseUrl(baseUrl).build();
     }
 
     public record Response(int status, HttpHeaders headers, String body) {
@@ -42,8 +45,21 @@ public class ApiClient {
         return send(HttpMethod.GET, path, null, false);
     }
 
+    /** A GET whose path is sent byte for byte (e.g. %61), not encoded again by the client. */
+    public Response getRaw(String rawPath) {
+        return send(HttpMethod.GET, URI.create(baseUrl + rawPath), null, false);
+    }
+
     public Response post(String path, String json) {
         return send(HttpMethod.POST, path, json, true);
+    }
+
+    public Response put(String path, String json) {
+        return send(HttpMethod.PUT, path, json, true);
+    }
+
+    public Response putWithoutCsrf(String path, String json) {
+        return send(HttpMethod.PUT, path, json, false);
     }
 
     /** A POST that leaves out the CSRF header, like a request forged by another website. */
@@ -63,7 +79,11 @@ public class ApiClient {
     }
 
     private Response send(HttpMethod method, String path, String json, boolean withCsrf) {
-        var request = http.method(method).uri(path);
+        return send(method, URI.create(baseUrl).resolve(path), json, withCsrf);
+    }
+
+    private Response send(HttpMethod method, URI uri, String json, boolean withCsrf) {
+        var request = http.method(method).uri(uri);
         if (!cookies.isEmpty()) {
             request.header(HttpHeaders.COOKIE, cookieHeader());
         }
