@@ -97,6 +97,19 @@
     "empty": "No sites yet. Create the first one.",
     "saved": "Site {code} was saved."
   },
+  "templates": {
+    "title": "Templates",
+    "create": "Create template",
+    "edit": "Edit template",
+    "name": "Name",
+    "columns": "Columns",
+    "kpis": "KPIs",
+    "sites": "Sites",
+    "locked": "Locked",
+    "empty": "No templates yet.",
+    "downloadEn": "Empty file (EN)",
+    "downloadAr": "Empty file (AR)"
+  },
   "company": {
     "title": "Company settings",
     "timezone": "Time zone",

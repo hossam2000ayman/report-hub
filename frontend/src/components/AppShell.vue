@@ -22,6 +22,7 @@ const signingOut = ref(false)
 // The server checks every call anyway; hiding links is only for comfort.
 const allItems = computed<MenuItem[]>(() => [
   { to: '/', label: t('shell.home'), icon: 'pi pi-home' },
+  { to: '/templates', label: t('templates.title'), icon: 'pi pi-table' },
   { to: '/users', label: t('users.title'), icon: 'pi pi-users', roles: ['ADMIN'] },
   { to: '/sites', label: t('sites.title'), icon: 'pi pi-building', roles: ['ADMIN'] },
   {
