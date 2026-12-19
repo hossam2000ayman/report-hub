@@ -1,6 +1,6 @@
 # Spec F2 — Sites & company settings
 
-- **Release:** 1.0     **Status:** Approved (2026-12-18)
+- **Release:** 1.0     **Status:** In review (2026-12-19; F2.1–F2.3 built, PRs open)
 - **Traces to:** G-1, G-4 · US-03, US-17 · BR-05, BR-07, BR-08, BR-09 · NFR-03, NFR-04 · S-05, S-09
 - **Sources:** business doc v0.2 §5 F2, data-model (V1 `site`, `company_settings`), api-conventions,
   `api/openapi.yaml` (company, sites), threat model (Tampering, Information disclosure, DoS rows), backlog F2.1–F2.3
