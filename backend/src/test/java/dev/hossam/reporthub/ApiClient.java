@@ -65,6 +65,50 @@ public class ApiClient {
         return send(HttpMethod.PUT, path, json, true);
     }
 
+    /** A multipart PUT with one file part, like a browser file upload (with the CSRF header). */
+    public Response putFile(String path, String part, String fileName, byte[] bytes, String type) {
+        var file =
+                new org.springframework.core.io.ByteArrayResource(bytes) {
+                    @Override
+                    public String getFilename() {
+                        return fileName;
+                    }
+                };
+        var form = new org.springframework.util.LinkedMultiValueMap<String, Object>();
+        var headers = new HttpHeaders();
+        headers.setContentType(MediaType.parseMediaType(type));
+        form.add(part, new org.springframework.http.HttpEntity<>(file, headers));
+        var request =
+                http.method(HttpMethod.PUT)
+                        .uri(URI.create(baseUrl).resolve(path))
+                        .contentType(MediaType.MULTIPART_FORM_DATA)
+                        .body(form);
+        this.headers.forEach(request::header);
+        if (!cookies.isEmpty()) {
+            request.header(HttpHeaders.COOKIE, cookieHeader());
+        }
+        if (cookies.containsKey("XSRF-TOKEN")) {
+            request.header("X-XSRF-TOKEN", cookies.get("XSRF-TOKEN"));
+        }
+        return request.exchange((req, res) -> {
+            byte[] body = res.getBody().readAllBytes();
+            remember(res.getHeaders().getOrEmpty(HttpHeaders.SET_COOKIE));
+            return new Response(
+                    res.getStatusCode().value(),
+                    res.getHeaders(),
+                    new String(body, StandardCharsets.UTF_8));
+        });
+    }
+
+    /** A GET that keeps the raw bytes of the answer (images, files). */
+    public byte[] getBytes(String path) {
+        var request = http.method(HttpMethod.GET).uri(URI.create(baseUrl).resolve(path));
+        if (!cookies.isEmpty()) {
+            request.header(HttpHeaders.COOKIE, cookieHeader());
+        }
+        return request.exchange((req, res) -> res.getBody().readAllBytes());
+    }
+
     public Response putWithoutCsrf(String path, String json) {
         return send(HttpMethod.PUT, path, json, false);
     }

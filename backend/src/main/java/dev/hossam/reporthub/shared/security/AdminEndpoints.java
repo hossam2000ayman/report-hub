@@ -20,7 +20,9 @@ public final class AdminEndpoints {
                     "PUT /api/users/{userId}",
                     "POST /api/users/{userId}/reset-password",
                     "POST /api/sites",
-                    "PUT /api/sites/{siteId}");
+                    "PUT /api/sites/{siteId}",
+                    "PUT /api/company",
+                    "PUT /api/company/logo");
 
     private AdminEndpoints() {}
 

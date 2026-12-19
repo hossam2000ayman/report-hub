@@ -108,6 +108,7 @@ paths:
       tags: [company]
       operationId: updateCompany
       summary: Admin only
+      description: Names trimmed (1-120). timezone must be an IANA region id such as Africa/Cairo; offsets are refused with field code UNKNOWN_TIME_ZONE (F2 D-7). Audited (COMPANY_UPDATED).
       requestBody:
         required: true
         content:
@@ -120,23 +121,27 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Company' }
         '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
   /company/logo:
     get:
       tags: [company]
       operationId: getCompanyLogo
       summary: Company logo image (404 if none uploaded)
+      description: Served with the content type checked at upload, Cache-Control no-cache and X-Content-Type-Options nosniff.
       responses:
         '200':
           description: Logo image
           content:
             image/png: { schema: { type: string, format: binary } }
             image/jpeg: { schema: { type: string, format: binary } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
     put:
       tags: [company]
       operationId: uploadCompanyLogo
       summary: Admin only; PNG or JPEG, max 1 MB
+      description: The type comes from the file's first bytes, never its name or Content-Type (F2 D-4). Width and height at most 2000, read from the header. Any error keeps the old logo.
       requestBody:
         required: true
         content:
@@ -148,9 +153,19 @@ paths:
                 file: { type: string, format: binary }
       responses:
         '204': { description: Logo saved }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
-        '413': { $ref: '#/components/responses/Problem' }
-        '415': { $ref: '#/components/responses/Problem' }
+        '413':
+          description: FILE_TOO_LARGE (logo over 1 MB, or any request over 10 MB)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '415':
+          description: UNSUPPORTED_FILE_TYPE (not a readable PNG or JPEG)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
 
   # ---------------- users (F1, US-01, US-16) ----------------
   /users:
