@@ -1,0 +1,302 @@
+package dev.hossam.reporthub.ingestion.infra;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import dev.hossam.reporthub.ingestion.TestSpreadsheets;
+import dev.hossam.reporthub.ingestion.TestSpreadsheets.Formula;
+import dev.hossam.reporthub.ingestion.domain.RawCell;
+import dev.hossam.reporthub.ingestion.domain.UnreadableFileException;
+import dev.hossam.reporthub.ingestion.domain.UnreadableFileException.Reason;
+import dev.hossam.reporthub.ingestion.domain.UploadValidator.Format;
+import java.io.IOException;
+import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+/**
+ * Spec F4 §2 / §3 (BR-02): file type detection and the streaming readers, on generated fixtures.
+ */
+class SpreadsheetReaderTest {
+
+    @TempDir Path dir;
+
+    private final PoiSpreadsheetReader reader = new PoiSpreadsheetReader();
+
+    private Path file(String name, byte[] bytes) throws IOException {
+        return Files.write(dir.resolve(name), bytes);
+    }
+
+    /** Reads every row; returns rows by row number. */
+    private Map<Integer, List<RawCell>> readAll(Path file, String name)
+            throws UnreadableFileException {
+        Format format = reader.detect(file, name);
+        Map<Integer, List<RawCell>> rows = new LinkedHashMap<>();
+        reader.read(
+                file,
+                format,
+                (rowNo, cells) -> {
+                    rows.put(rowNo, cells);
+                    return true;
+                });
+        return rows;
+    }
+
+    private Reason refusal(String name, byte[] bytes) throws IOException {
+        Path file = file(name, bytes);
+        try {
+            readAll(file, name);
+        } catch (UnreadableFileException e) {
+            return e.reason();
+        }
+        throw new AssertionError("expected " + name + " to be refused");
+    }
+
+    private static List<String> displays(List<RawCell> cells) {
+        List<String> out = new ArrayList<>();
+        for (RawCell cell : cells) {
+            out.add(cell == null ? null : cell.display());
+        }
+        return out;
+    }
+
+    @Test
+    void BR02_xlsxCellsKeepTheirKind() throws Exception {
+        byte[] xlsx =
+                TestSpreadsheets.xlsx(
+                        List.of(
+                                List.of("Date", "Temperature (°C)", "Note"),
+                                Arrays.asList(LocalDate.of(2026, 10, 3), 23.4, "ok")));
+        Map<Integer, List<RawCell>> rows = readAll(file("c.xlsx", xlsx), "c.xlsx");
+
+        assertThat(rows.get(1))
+                .containsExactly(
+                        RawCell.text("Date"),
+                        RawCell.text("Temperature (°C)"),
+                        RawCell.text("Note"));
+        List<RawCell> data = rows.get(2);
+        assertThat(data.get(0)).isEqualTo(RawCell.date(LocalDate.of(2026, 10, 3)));
+        assertThat(data.get(1)).isInstanceOf(RawCell.Numeric.class);
+        assertThat(data.get(1).display()).isEqualTo("23.4");
+        assertThat(data.get(2)).isEqualTo(RawCell.text("ok"));
+    }
+
+    @Test
+    void BR02_xlsxFirstSheetOnly() throws Exception {
+        List<List<Object>> data = List.of(List.of("Date"), List.of("data"));
+        List<List<Object>> junk = List.of(List.of("Junk"), List.of("junk"));
+
+        assertThat(
+                        displays(
+                                readAll(
+                                                file(
+                                                        "a.xlsx",
+                                                        TestSpreadsheets.xlsxTwoSheets(
+                                                                data, junk, false)),
+                                                "a.xlsx")
+                                        .get(1)))
+                .containsExactly("Date");
+        // "first" means first in the workbook's order, as the user sees the tabs
+        assertThat(
+                        displays(
+                                readAll(
+                                                file(
+                                                        "b.xlsx",
+                                                        TestSpreadsheets.xlsxTwoSheets(
+                                                                data, junk, true)),
+                                                "b.xlsx")
+                                        .get(1)))
+                .containsExactly("Junk");
+    }
+
+    @Test
+    void BR02_xlsxFormulaUsesCachedValue() throws Exception {
+        byte[] xlsx =
+                TestSpreadsheets.xlsx(
+                        List.of(
+                                List.of("A", "B", "C"),
+                                List.of(
+                                        new Formula("20+3.5", true),
+                                        new Formula("1+1", false),
+                                        new Formula("\"x\"&\"y\"", true))));
+        List<RawCell> row = readAll(file("f.xlsx", xlsx), "f.xlsx").get(2);
+        assertThat(row.get(0).display()).isEqualTo("23.5");
+        assertThat(row.get(1)).isNull(); // never calculated: treated as empty (spec §2)
+        assertThat(row.get(2)).isEqualTo(RawCell.text("xy"));
+    }
+
+    @Test
+    void BR02_emptyRowsSkippedKeepingRowNumbers() throws Exception {
+        List<List<Object>> rows = new ArrayList<>();
+        rows.add(List.of("Date"));
+        rows.add(null); // row 2 doesn't exist in the file
+        rows.add(Arrays.asList(null, null, "C4")); // row 3: a cell in column C only
+        byte[] xlsx = TestSpreadsheets.xlsx(rows);
+        Map<Integer, List<RawCell>> read = readAll(file("e.xlsx", xlsx), "e.xlsx");
+        assertThat(read.keySet()).containsExactly(1, 3);
+        assertThat(displays(read.get(3))).containsExactly(null, null, "C4");
+    }
+
+    @Test
+    void BR02_xlsx1904DatesReadCorrectly() throws Exception {
+        LocalDate oct3 = LocalDate.of(2026, 10, 3);
+        byte[] xlsx = TestSpreadsheets.xlsx1904(List.of(List.of("Date"), List.of(oct3)));
+        assertThat(readAll(file("m.xlsx", xlsx), "m.xlsx").get(2).getFirst())
+                .isEqualTo(RawCell.date(oct3));
+    }
+
+    @Test
+    void BR02_csvWithAndWithoutBom() throws Exception {
+        String text =
+                "التاريخ,درجة الحرارة (°م)\r\n2026-10-01,\"23.5\"\r\n\"a, b\",\"line 1\nline 2\"\r\n";
+        for (boolean bom : new boolean[] {false, true}) {
+            Map<Integer, List<RawCell>> rows =
+                    readAll(
+                            file("s.csv", TestSpreadsheets.csv(text, bom, StandardCharsets.UTF_8)),
+                            "s.csv");
+            assertThat(displays(rows.get(1)))
+                    .containsExactly("التاريخ", "درجة الحرارة (°م)"); // no BOM in the header
+            assertThat(displays(rows.get(2))).containsExactly("2026-10-01", "23.5");
+            // quoted commas and line breaks stay inside one cell; the record is still row 3
+            assertThat(displays(rows.get(3))).containsExactly("a, b", "line 1\nline 2");
+        }
+    }
+
+    @Test
+    void BR02_csvEmptyLinesKeepRowNumbers() throws Exception {
+        Map<Integer, List<RawCell>> rows =
+                readAll(file("e.csv", TestSpreadsheets.csv("A,B\n\n1,2\n")), "e.csv");
+        assertThat(rows.keySet()).containsExactly(1, 2, 3);
+        assertThat(displays(rows.get(3))).containsExactly("1", "2");
+    }
+
+    @Test
+    void BR02_csvWindows1256IsBadEncoding() throws Exception {
+        byte[] ansi =
+                TestSpreadsheets.csv(
+                        "التاريخ,القيمة\n2026-10-01,5\n", false, Charset.forName("windows-1256"));
+        assertThat(refusal("ansi.csv", ansi)).isEqualTo(Reason.BAD_ENCODING);
+    }
+
+    @Test
+    void BR02_badBytesNearTheEndAreStillFound() throws Exception {
+        String good = "A\n" + "1\n".repeat(100_000);
+        byte[] bytes = TestSpreadsheets.csv(good);
+        byte[] withBad = Arrays.copyOf(bytes, bytes.length + 2);
+        withBad[bytes.length] = (byte) 0xC7; // a lone Windows-1256 letter
+        withBad[bytes.length + 1] = '\n';
+        assertThat(refusal("late.csv", withBad)).isEqualTo(Reason.BAD_ENCODING);
+    }
+
+    @Test
+    void BR02_csvWithAnUnclosedQuoteIsDamaged() throws Exception {
+        assertThat(refusal("q.csv", TestSpreadsheets.csv("A,B\n\"open,2\n")))
+                .isEqualTo(Reason.DAMAGED);
+    }
+
+    @Test
+    void BR02_xlsIsUnsupported() throws Exception {
+        assertThat(refusal("old.xls", TestSpreadsheets.xls())).isEqualTo(Reason.OLD_OR_ENCRYPTED);
+        assertThat(refusal("old.xlsx", TestSpreadsheets.xls())).isEqualTo(Reason.OLD_OR_ENCRYPTED);
+    }
+
+    @Test
+    void BR02_encryptedXlsxIsUnsupported() throws Exception {
+        byte[] plain = TestSpreadsheets.xlsx(List.of(List.of("Date")));
+        assertThat(refusal("locked.xlsx", TestSpreadsheets.encryptedXlsx(plain)))
+                .isEqualTo(Reason.OLD_OR_ENCRYPTED);
+    }
+
+    @Test
+    void BR02_strictOoxmlIsUnsupported() throws Exception {
+        byte[] plain = TestSpreadsheets.xlsx(List.of(List.of("Date")));
+        assertThat(refusal("strict.xlsx", TestSpreadsheets.strictXlsx(plain)))
+                .isEqualTo(Reason.STRICT_OOXML);
+    }
+
+    @Test
+    void BR02_pdfRenamedToXlsxIsUnsupported() throws Exception {
+        assertThat(refusal("fake.xlsx", TestSpreadsheets.pdf())).isEqualTo(Reason.WRONG_TYPE);
+        assertThat(refusal("fake.csv", TestSpreadsheets.pdf())).isEqualTo(Reason.WRONG_TYPE);
+    }
+
+    @Test
+    void BR02_extensionAndContentMustAgree() throws Exception {
+        byte[] xlsx = TestSpreadsheets.xlsx(List.of(List.of("Date")));
+        assertThat(refusal("real-excel.csv", xlsx)).isEqualTo(Reason.WRONG_TYPE);
+        assertThat(refusal("data.txt", TestSpreadsheets.csv("A\n1\n")))
+                .isEqualTo(Reason.WRONG_TYPE);
+        assertThat(refusal("noextension", TestSpreadsheets.csv("A\n1\n")))
+                .isEqualTo(Reason.WRONG_TYPE);
+        assertThat(refusal("damaged.xlsx", Arrays.copyOf(xlsx, 40))).isEqualTo(Reason.DAMAGED);
+        // upper-case extensions are fine
+        assertThat(readAll(file("UP.XLSX", xlsx), "UP.XLSX")).containsKey(1);
+    }
+
+    @Test
+    void BR02_zipBombRefused() throws Exception {
+        byte[] plain = TestSpreadsheets.xlsx(List.of(List.of("Date")));
+        assertThat(refusal("bomb.xlsx", TestSpreadsheets.zipBombXlsx(plain)))
+                .isEqualTo(Reason.TOO_MUCH_DATA);
+    }
+
+    @Test
+    void BR02_tooManySharedTextsRefused() throws Exception {
+        List<List<Object>> rows = new ArrayList<>();
+        for (int i = 0; i < 50; i++) {
+            rows.add(List.of("text " + i));
+        }
+        Path file = file("t.xlsx", TestSpreadsheets.xlsx(rows));
+        XlsxRowReader small = new XlsxRowReader(10, 1_000_000);
+        assertThatThrownBy(() -> small.read(file, (n, c) -> true))
+                .isInstanceOf(UnreadableFileException.class)
+                .extracting(e -> ((UnreadableFileException) e).reason())
+                .isEqualTo(Reason.TOO_MUCH_DATA);
+    }
+
+    @Test
+    void BR02_readersStopWhenAsked() throws Exception {
+        List<List<Object>> rows = new ArrayList<>();
+        StringBuilder csv = new StringBuilder();
+        for (int i = 1; i <= 100; i++) {
+            rows.add(List.of("r" + i));
+            csv.append("r").append(i).append('\n');
+        }
+        for (var entry :
+                Map.of(
+                                "s.xlsx",
+                                TestSpreadsheets.xlsx(rows),
+                                "s.csv",
+                                TestSpreadsheets.csv(csv.toString()))
+                        .entrySet()) {
+            Path file = file(entry.getKey(), entry.getValue());
+            List<Integer> seen = new ArrayList<>();
+            reader.read(
+                    file,
+                    reader.detect(file, entry.getKey()),
+                    (rowNo, cells) -> {
+                        seen.add(rowNo);
+                        return rowNo < 5;
+                    });
+            assertThat(seen).as(entry.getKey()).containsExactly(1, 2, 3, 4, 5);
+        }
+    }
+
+    @Test
+    void columnReferencesBecomePositions() {
+        assertThat(XlsxRowReader.columnIndex("A1")).isZero();
+        assertThat(XlsxRowReader.columnIndex("Z9")).isEqualTo(25);
+        assertThat(XlsxRowReader.columnIndex("AA10")).isEqualTo(26);
+        assertThat(XlsxRowReader.columnIndex("XFD1")).isEqualTo(16_383);
+        assertThat(XlsxRowReader.columnIndex("XFE1")).isEqualTo(-1);
+    }
+}

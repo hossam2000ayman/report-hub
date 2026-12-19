@@ -57,7 +57,7 @@
 | ID | Task | Est (h) | Actual | Status |
 |---|---|---:|---:|---|
 | F4.1 | Pure domain validators: header matching AR/EN (BR-03), row rules (types, required, min/max, BR-10 dates in month), collect **all** errors; unit tests only | 6 | | in review |
-| F4.2 | Streaming parsers: POI SAX for `.xlsx` (first sheet), Commons CSV (UTF-8 ± BOM); limits 10 MB / 50k rows; zip-bomb guard; **10 MB file with `-Xmx384m` test** | 7 | | ☐ |
+| F4.2 | Streaming parsers: POI SAX for `.xlsx` (first sheet), Commons CSV (UTF-8 ± BOM); limits 10 MB / 50k rows; zip-bomb guard; **10 MB file with `-Xmx384m` test** | 7 | | in review |
 | F4.3a | Migrations V6–V7 (`kpi_value` with roll-up parts); analytics KPI accumulators + severity (domain); `KpiService`; `UploadRows` port (spec D-9) | 3 | | ☐ |
 | F4.3b | Upload use case: two passes, supersede old (BR-01), batch insert rows, KPIs, audit; `POST /api/uploads` (201 / 422) | 4 | | ☐ |
 | F4.4 | Uploads list (paged) + history API (US-08) | 3 | | ☐ |
