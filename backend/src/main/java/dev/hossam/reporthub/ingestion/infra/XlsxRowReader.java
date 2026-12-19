@@ -47,11 +47,11 @@ final class XlsxRowReader {
     static final String WORKBOOK_TYPE =
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml";
 
-    /** Excel's own limit for one cell; text beyond it can't come from Excel. */
-    static final int MAX_CELL_CHARS = 32_767;
+    /** Excel's column limit (XFD): a cell reference beyond it is malformed. */
+    static final int EXCEL_COLUMNS = 16_384;
 
-    /** Excel's column limit (XFD). */
-    static final int MAX_COLUMNS = 16_384;
+    /** Excel's limit on the length of a number format. */
+    static final int MAX_FORMAT_CODE = 255;
 
     /** Excel's limit on cell formats. */
     static final int MAX_STYLES = 65_536;
@@ -97,6 +97,9 @@ final class XlsxRowReader {
                 // the sink has seen enough rows
             }
         } catch (IOException e) {
+            if (exceeded(e) != null) {
+                throw new UnreadableFileException(exceeded(e));
+            }
             if (isZipBomb(e)) {
                 throw new UnreadableFileException(Reason.TOO_MUCH_DATA);
             }
@@ -104,6 +107,9 @@ final class XlsxRowReader {
         } catch (OpenXML4JException | POIXMLException | OpenXML4JRuntimeException e) {
             throw new UnreadableFileException(isZipBomb(e) ? Reason.TOO_MUCH_DATA : Reason.DAMAGED);
         } catch (SAXException e) {
+            if (exceeded(e) != null) {
+                throw new UnreadableFileException(exceeded(e));
+            }
             if (isZipBomb(e)) {
                 throw new UnreadableFileException(Reason.TOO_MUCH_DATA);
             }
@@ -139,6 +145,16 @@ final class XlsxRowReader {
      * POI reports an entry that inflates too much as an IOException saying "Zip bomb detected",
      * sometimes wrapped by the XML parser or the package reader.
      */
+    /** The reader limit hit somewhere in the cause chain, or {@code null}. */
+    private static Reason exceeded(Throwable e) {
+        for (Throwable t = e; t != null; t = t.getCause()) {
+            if (t instanceof ReaderLimits.Exceeded limit) {
+                return limit.reason;
+            }
+        }
+        return null;
+    }
+
     static boolean isZipBomb(Throwable e) {
         for (Throwable t = e; t != null; t = t.getCause()) {
             String message = t.getMessage();
@@ -159,7 +175,7 @@ final class XlsxRowReader {
             throw new IllegalStateException("No secure XML parser available", e);
         }
         parser.setContentHandler(handler);
-        parser.parse(new InputSource(xml));
+        parser.parse(new InputSource(new ReaderLimits.XmlTagLimit(xml)));
     }
 
     private static String name(String localName, String qName) {
@@ -304,8 +320,12 @@ final class XlsxRowReader {
             switch (name(local, qName)) {
                 case "numFmt" -> {
                     Integer id = integer(attrs.getValue("numFmtId"));
-                    if (id != null && customFormats.size() < MAX_STYLES) {
-                        customFormats.put(id, attrs.getValue("formatCode"));
+                    String code = attrs.getValue("formatCode");
+                    if (id != null
+                            && code != null
+                            && code.length() <= MAX_FORMAT_CODE
+                            && customFormats.size() < MAX_STYLES) {
+                        customFormats.put(id, code);
                     }
                 }
                 case "cellXfs" -> inCellXfs = true;
@@ -341,6 +361,7 @@ final class XlsxRowReader {
         private final List<RawCell> cells = new ArrayList<>();
         private final StringBuilder value = new StringBuilder();
         private int rowNo;
+        private int rowsRead;
         private int column = -1;
         private String type;
         private int style;
@@ -362,6 +383,9 @@ final class XlsxRowReader {
                 throws SAXException {
             switch (name(local, qName)) {
                 case "row" -> {
+                    if (++rowsRead > ReaderLimits.MAX_ROWS_READ) {
+                        throw new Limit(Reason.DAMAGED); // more rows than Excel itself allows
+                    }
                     Integer r = integer(attrs.getValue("r"));
                     rowNo = r != null ? r : rowNo + 1; // "r" is optional; then rows are consecutive
                     cells.clear();
@@ -370,7 +394,7 @@ final class XlsxRowReader {
                 case "c" -> {
                     String ref = attrs.getValue("r");
                     column = ref != null ? columnIndex(ref) : column + 1;
-                    if (column < 0 || column >= MAX_COLUMNS) {
+                    if (column < 0) {
                         throw new Limit(Reason.DAMAGED);
                     }
                     String t = attrs.getValue("t");
@@ -418,7 +442,17 @@ final class XlsxRowReader {
             }
         }
 
-        private void place(RawCell cell) {
+        /**
+         * Puts a cell at its column. Cells without a value aren't placed (formatting only), so a
+         * styled cell far to the right costs nothing; a value there is refused.
+         */
+        private void place(RawCell cell) throws SAXException {
+            if (cell == null) {
+                return;
+            }
+            if (column >= ReaderLimits.MAX_COLUMNS) {
+                throw new Limit(Reason.TOO_MANY_COLUMNS);
+            }
             while (cells.size() <= column) {
                 cells.add(null);
             }
@@ -484,7 +518,7 @@ final class XlsxRowReader {
                 return -1;
             }
             index = index * 26 + (c - 'A' + 1);
-            if (index > MAX_COLUMNS) {
+            if (index > EXCEL_COLUMNS) {
                 return -1;
             }
             i++;
@@ -493,7 +527,7 @@ final class XlsxRowReader {
     }
 
     private static void appendCapped(StringBuilder target, char[] ch, int start, int length) {
-        int room = MAX_CELL_CHARS + 1 - target.length(); // one more than allowed: still "too long"
+        int room = ReaderLimits.MAX_CELL_CHARS + 1 - target.length(); // one more: still "too long"
         if (room > 0) {
             target.append(ch, start, Math.min(room, length));
         }

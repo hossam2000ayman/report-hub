@@ -17,6 +17,8 @@ public class UnreadableFileException extends Exception {
                         + " (.xlsx)."),
         DAMAGED("The file is damaged or isn't a real .xlsx or .csv file."),
         BAD_ENCODING("The CSV isn't UTF-8. In Excel, save it as \"CSV UTF-8\"."),
+        TOO_MANY_COLUMNS(
+                "The file has values in more than 1,024 columns. Remove the extra columns."),
         TOO_MUCH_DATA("The file holds too much data to check. Split it into smaller files.");
 
         private final String hint;

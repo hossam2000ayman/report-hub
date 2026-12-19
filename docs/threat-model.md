@@ -42,5 +42,5 @@
 ## Top 3 risks to test first
 1. Site access (BR-05) on every endpoint → role-by-role integration tests.
 2. Upload limits and memory (DoS) → `memoryTest` (F4.2): a 9.4 MB, 50,000-row xlsx read and validated twice with `-Xmx384m` in ~5 s; runs in CI as part of `check`.
-   Limits in `PoiSpreadsheetReader`: zip entries ≤ 256 MB unpacked and ≥ 1 % packed/unpacked ratio (`ZipSecureFile`), at most 500,000 shared texts / 10 M characters, cells ≤ 32,767 characters, ≤ 16,384 columns; xlsx read by small SAX handlers with POI's hardened XML parser (no DTDs, no external entities), never `XSSFWorkbook`; CSV decoded as strict UTF-8.
+   Limits in `PoiSpreadsheetReader`: zip entries ≤ 128 MB unpacked (a 9.4 MB workbook has a 46 MB sheet) and ≥ 1 % packed/unpacked ratio (`ZipSecureFile`), at most 500,000 shared texts / 10 M characters, cells ≤ 32,767 characters, values in ≤ 1,024 columns, ≤ 1,048,576 rows read, XML tags ≤ 64 KB (SAX buffers whole tags), CSV fields counted before Commons CSV builds a record; xlsx read by small SAX handlers with POI's hardened XML parser (no DTDs, no external entities), never `XSSFWorkbook`; CSV decoded as strict UTF-8.
 3. CSRF + session settings → checked in F1 with a test that a POST without the token fails.

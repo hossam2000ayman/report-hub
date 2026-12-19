@@ -149,6 +149,16 @@ public final class TestSpreadsheets {
         return rewriteZip(xlsx, "xl/worksheets/sheet1.xml", text -> bomb);
     }
 
+    /** The workbook with its first sheet replaced by hand-written {@code <sheetData>} content. */
+    public static byte[] withSheetData(byte[] xlsx, String sheetData) {
+        String sheet =
+                "<?xml version=\"1.0\" encoding=\"UTF-8\"?><worksheet"
+                        + " xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetData>"
+                        + sheetData
+                        + "</sheetData></worksheet>";
+        return rewriteZip(xlsx, "xl/worksheets/sheet1.xml", text -> sheet);
+    }
+
     /** A PDF renamed to .xlsx or .csv. */
     public static byte[] pdf() {
         byte[] bytes = new byte[2048];

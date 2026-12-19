@@ -42,6 +42,12 @@ class UploadMemoryTest {
         long size = Files.size(file);
         System.out.printf("big.xlsx: %,d bytes%n", size);
         assertThat(size).isBetween(TEN_MB * 85 / 100, TEN_MB); // as big as an upload may be
+        long largestPart;
+        try (java.util.zip.ZipFile zip = new java.util.zip.ZipFile(file.toFile())) {
+            largestPart =
+                    zip.stream().mapToLong(java.util.zip.ZipEntry::getSize).max().orElseThrow();
+        }
+        System.out.printf("largest unpacked part: %,d bytes%n", largestPart);
 
         PoiSpreadsheetReader reader = new PoiSpreadsheetReader();
         long start = System.nanoTime();

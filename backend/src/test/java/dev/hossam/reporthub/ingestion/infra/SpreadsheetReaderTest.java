@@ -292,6 +292,72 @@ class SpreadsheetReaderTest {
     }
 
     @Test
+    void BR02_csvTooManyColumnsRefusedBeforeTheRecordIsBuilt() throws Exception {
+        String ok = "A" + ",".repeat(1_023) + "\n";
+        assertThat(readAll(file("w.csv", TestSpreadsheets.csv(ok)), "w.csv").get(1)).hasSize(1_024);
+        String wide = "A" + ",".repeat(1_024) + "\n";
+        assertThat(refusal("wide.csv", TestSpreadsheets.csv(wide)))
+                .isEqualTo(Reason.TOO_MANY_COLUMNS);
+        // commas inside quotes are text, not columns
+        String quoted = "\"" + ",".repeat(5_000) + "\"\n";
+        assertThat(readAll(file("q.csv", TestSpreadsheets.csv(quoted)), "q.csv").get(1)).hasSize(1);
+    }
+
+    @Test
+    void BR02_csvCellLongerThanExcelAllowsRefused() throws Exception {
+        assertThat(refusal("long.csv", TestSpreadsheets.csv("A\n" + "x".repeat(40_000) + "\n")))
+                .isEqualTo(Reason.TOO_MUCH_DATA);
+    }
+
+    @Test
+    void BR02_styledEmptyCellsFarRightCostNothing() throws Exception {
+        byte[] plain = TestSpreadsheets.xlsx(List.of(List.of("Date")));
+        StringBuilder rows = new StringBuilder();
+        for (int r = 1; r <= 2_000; r++) {
+            rows.append("<row r=\"")
+                    .append(r)
+                    .append("\"><c r=\"A")
+                    .append(r)
+                    .append("\" t=\"inlineStr\"><is><t>v</t></is></c><c r=\"XFD")
+                    .append(r)
+                    .append("\" s=\"0\"/></row>");
+        }
+        Map<Integer, List<RawCell>> read =
+                readAll(
+                        file("styled.xlsx", TestSpreadsheets.withSheetData(plain, rows.toString())),
+                        "styled.xlsx");
+        assertThat(read).hasSize(2_000);
+        assertThat(read.get(2_000)).hasSize(1); // not padded to 16,384 positions
+    }
+
+    @Test
+    void BR02_valueBeyondColumn1024Refused() throws Exception {
+        byte[] plain = TestSpreadsheets.xlsx(List.of(List.of("Date")));
+        // AMJ is position 1,023 (the last allowed), AMK is 1,024
+        String last = "<row r=\"1\"><c r=\"AMJ1\" t=\"inlineStr\"><is><t>v</t></is></c></row>";
+        assertThat(
+                        readAll(
+                                        file(
+                                                "amj.xlsx",
+                                                TestSpreadsheets.withSheetData(plain, last)),
+                                        "amj.xlsx")
+                                .get(1))
+                .hasSize(1_024);
+        String beyond = "<row r=\"1\"><c r=\"AMK1\"><v>1</v></c></row>";
+        assertThat(refusal("amk.xlsx", TestSpreadsheets.withSheetData(plain, beyond)))
+                .isEqualTo(Reason.TOO_MANY_COLUMNS);
+    }
+
+    @Test
+    void BR02_hugeXmlTagRefused() throws Exception {
+        byte[] plain = TestSpreadsheets.xlsx(List.of(List.of("Date")));
+        String hugeAttribute =
+                "<row r=\"1\"><c r=\"A1\" x=\"" + "a".repeat(70_000) + "\"><v>1</v></c></row>";
+        assertThat(refusal("tag.xlsx", TestSpreadsheets.withSheetData(plain, hugeAttribute)))
+                .isEqualTo(Reason.TOO_MUCH_DATA);
+    }
+
+    @Test
     void columnReferencesBecomePositions() {
         assertThat(XlsxRowReader.columnIndex("A1")).isZero();
         assertThat(XlsxRowReader.columnIndex("Z9")).isEqualTo(25);

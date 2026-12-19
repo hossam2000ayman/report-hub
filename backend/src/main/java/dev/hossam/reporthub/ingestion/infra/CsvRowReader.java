@@ -35,7 +35,7 @@ final class CsvRowReader {
 
     void read(Path file, RowSink sink) throws UnreadableFileException {
         try (InputStream in = new BufferedInputStream(Files.newInputStream(file), 64 * 1024);
-                Reader reader = utf8(skipBom(in));
+                Reader reader = new ReaderLimits.CsvLimit(utf8(skipBom(in)));
                 CSVParser parser = FORMAT.parse(reader)) {
             for (CSVRecord record : parser) {
                 List<RawCell> cells = new ArrayList<>(record.size());
@@ -54,6 +54,9 @@ final class CsvRowReader {
     }
 
     private static UnreadableFileException unreadable(IOException e) {
+        if (e instanceof ReaderLimits.Exceeded exceeded) {
+            return new UnreadableFileException(exceeded.reason);
+        }
         if (e instanceof CharacterCodingException) {
             return new UnreadableFileException(Reason.BAD_ENCODING);
         }
