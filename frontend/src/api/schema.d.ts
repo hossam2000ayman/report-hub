@@ -226,7 +226,10 @@ export interface paths {
         /** List templates (summary fields only) */
         get: operations["listTemplates"];
         put?: never;
-        /** Admin only */
+        /**
+         * Admin only
+         * @description 400 lists every problem with its field path (e.g. columns[2].key). 409 DUPLICATE when either name is taken (any case). Audited (TEMPLATE_CREATED).
+         */
         post: operations["createTemplate"];
         delete?: never;
         options?: never;
@@ -245,7 +248,10 @@ export interface paths {
         };
         /** One template with columns, KPIs and assigned sites */
         get: operations["getTemplate"];
-        /** Admin only; column changes refused once uploads exist (BR-11) */
+        /**
+         * Admin only; column changes refused once uploads exist (BR-11)
+         * @description When locked, the set of columns and each column's key, type and unit can't change (409 TEMPLATE_LOCKED, errors[] with code LOCKED per field); headers, required, min/max, order, names, KPIs and sites can. KPI changes on a locked template recalculate stored KPI values. Audited (TEMPLATE_UPDATED).
+         */
         put: operations["updateTemplate"];
         post?: never;
         delete?: never;
@@ -511,7 +517,7 @@ export interface components {
         TemplateColumn: {
             /**
              * Format: int64
-             * @description Omit for new columns
+             * @description Present = an existing column of this template; absent = new. Existing columns missing from an update are removed (not allowed once locked).
              */
             id?: number;
             /** @example temperature_c */
@@ -527,7 +533,7 @@ export interface components {
         KpiDefinition: {
             /**
              * Format: int64
-             * @description Omit for new KPIs
+             * @description Present = an existing KPI of this template; absent = new. Existing KPIs missing from an update are removed.
              */
             id?: number;
             /** @example avg_temp */
@@ -548,6 +554,10 @@ export interface components {
             nameAr: string;
             /** @description true once the template has uploads (BR-11) */
             locked: boolean;
+            /** @description Assigned sites; for non-admins only their own sites (BR-05, F3 D-5) */
+            siteIds: number[];
+            columnCount: number;
+            kpiCount: number;
         };
         TemplateInput: {
             nameEn: string;
@@ -558,9 +568,9 @@ export interface components {
             siteIds: number[];
         };
         Template: components["schemas"]["TemplateSummary"] & {
+            /** @description In their saved order */
             columns: components["schemas"]["TemplateColumn"][];
             kpis: components["schemas"]["KpiDefinition"][];
-            siteIds: number[];
         };
         ThresholdInput: {
             /** @enum {string} */
@@ -1200,7 +1210,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Created */
+            /** @description Created; Location header points at the new template */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -1210,6 +1220,7 @@ export interface operations {
                 };
             };
             400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             409: components["responses"]["Conflict"];
         };
@@ -1234,6 +1245,7 @@ export interface operations {
                     "application/json": components["schemas"]["Template"];
                 };
             };
+            401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
         };
     };

@@ -18,9 +18,19 @@ public final class TestDatabase {
         jdbc.sql("delete from app_user").update();
     }
 
-    /** {@link #deleteUsers} plus all sites. */
+    /** {@link #deleteUsers} plus all templates and sites (templates point at sites). */
     public static void deleteUsersAndSites(JdbcClient jdbc) {
         deleteUsers(jdbc);
+        deleteTemplates(jdbc);
         jdbc.sql("delete from site").update();
+    }
+
+    /** Templates and everything that belongs to them. */
+    public static void deleteTemplates(JdbcClient jdbc) {
+        jdbc.sql("delete from kpi_threshold").update();
+        jdbc.sql("delete from kpi_definition").update();
+        jdbc.sql("delete from template_column").update();
+        jdbc.sql("delete from template_site").update();
+        jdbc.sql("delete from dataset_template").update();
     }
 }
