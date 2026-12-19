@@ -61,6 +61,11 @@ Bean Validation names (`NotBlank`, `Size`, …) for plain format problems, plus 
 Users: `email` `INVALID_EMAIL`, `siteIds` `UNKNOWN_OR_INACTIVE_SITE`, `sort` `UNKNOWN_SORT`. Sites: `code`
 `INVALID_CODE`, names `REQUIRED` / `TOO_LONG`. Company: `timezone` `UNKNOWN_TIME_ZONE`; logo `file` `IMAGE_TOO_LARGE`
 (over 2000 × 2000 pixels).
+Templates (paths like `columns[2].key`, `kpis[0].columnKey`): `REQUIRED`, `TOO_LONG`, `TOO_MANY` (> 50 columns or
+> 20 KPIs), `INVALID_KEY`, `DUPLICATE_KEY`, `DUPLICATE_HEADER` (same header in either language, BR-03),
+`FORMULA_PREFIX` (= + - @), `MIN_MAX_NUMBER_ONLY`, `MIN_GREATER_THAN_MAX`, `ONE_DATE_COLUMN`, `UNKNOWN_COLUMN`,
+`NUMBER_COLUMN_REQUIRED`, `ROW_LIMIT_REQUIRED`, `ROW_LIMIT_NOT_ALLOWED`, `UNKNOWN_ID`, `UNKNOWN_OR_INACTIVE_SITE`.
+`TEMPLATE_LOCKED` carries `errors[]` with code `LOCKED` for each locked field that changed (BR-11).
 
 ### Row error codes (inside `errors[]` of `UPLOAD_VALIDATION_FAILED`)
 `HEADER_MISSING` · `HEADER_UNKNOWN` · `REQUIRED` · `NOT_A_NUMBER` · `NOT_A_DATE` · `BELOW_MIN` · `ABOVE_MAX` ·

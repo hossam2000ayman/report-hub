@@ -22,7 +22,9 @@ public final class AdminEndpoints {
                     "POST /api/sites",
                     "PUT /api/sites/{siteId}",
                     "PUT /api/company",
-                    "PUT /api/company/logo");
+                    "PUT /api/company/logo",
+                    "POST /api/templates",
+                    "PUT /api/templates/{templateId}");
 
     private AdminEndpoints() {}
 
