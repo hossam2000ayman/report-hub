@@ -1,6 +1,6 @@
 # Spec F3 — Dataset templates
 
-- **Release:** 1.0     **Status:** Approved (2026-12-18)
+- **Release:** 1.0     **Status:** In review (2026-12-19; F3.1a–F3.3b built, PRs open)
 - **Traces to:** G-1, G-2 · US-04, US-05 · BR-03, BR-05, BR-09, BR-10, BR-11, BR-13 · NFR-03 · S-04 · ADR-004
 - **Sources:** business doc v0.2 §5 F3, data-model (`dataset_template`, `template_column`, `template_site`,
   `kpi_definition`, `kpi_threshold`), api-conventions, `api/openapi.yaml` (templates), threat model (formula injection),
