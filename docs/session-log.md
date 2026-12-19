@@ -85,3 +85,14 @@ One entry per session (template in `../../00-ai-native-sdlc-tutor-roadmap.md` §
 - Problems + how solved: Docker Desktop closed (started it); automated security review found limiter bypasses
   (fixed in 3 rounds); PrimeVue 5 license badge (pinned v4.5, ADR-008); OS dark mode turned inputs black (light only).
 - Next: review F1 (PRs on the stacked branches), then F2 in autopilot.
+
+## Session — 2026-12-19 — F2 and F3 in autopilot
+- Done: F2.1 sites API + V4 checks, F2.2 company settings + logo, F2.3 screens; F3.1a V5 + template rules, F3.1b
+  templates API (row lock, KPI-change event), F3.2 empty Excel template (POI 6.0.1), F3.3a list, F3.3b editor.
+  Backend 301 tests, frontend 83 tests, all green; PRs #19–#21 (F2) and the F3 stack.
+- Decisions: admin-only endpoints also refused at URL level (body validation ran before @PreAuthorize);
+  messages translated when shown (language switch); field-specific error wording (fieldErrors.byField).
+- I learned (tech): magic bytes and decompression bombs, deferrable unique constraints, select ... for update
+  to serialise a race (tested with two transactions), Postgres aborts a transaction after one failed statement,
+  PowerShell traps (comma vs +, R alias, .NET relative paths).
+- Next: review F2/F3, then F4 (upload & validation, risk #1).

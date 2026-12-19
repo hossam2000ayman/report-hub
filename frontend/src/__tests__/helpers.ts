@@ -56,6 +56,9 @@ export function testRouter(): Router {
       { path: '/change-password', name: 'change-password', component: stub },
       { path: '/', name: 'home', component: stub },
       { path: '/users', name: 'users', component: stub, meta: { roles: ['ADMIN'] } },
+      { path: '/templates', name: 'templates', component: stub },
+      { path: '/templates/new', name: 'template-new', component: stub },
+      { path: '/templates/:id/edit', name: 'template-edit', component: stub },
     ],
   })
 }
