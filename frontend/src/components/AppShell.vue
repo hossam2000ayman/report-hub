@@ -23,6 +23,13 @@ const signingOut = ref(false)
 const allItems = computed<MenuItem[]>(() => [
   { to: '/', label: t('shell.home'), icon: 'pi pi-home' },
   { to: '/users', label: t('users.title'), icon: 'pi pi-users', roles: ['ADMIN'] },
+  { to: '/sites', label: t('sites.title'), icon: 'pi pi-building', roles: ['ADMIN'] },
+  {
+    to: '/settings/company',
+    label: t('company.title'),
+    icon: 'pi pi-cog',
+    roles: ['ADMIN'],
+  },
 ])
 const items = computed(() =>
   allItems.value.filter((item) => !item.roles || auth.hasRole(...item.roles)),
