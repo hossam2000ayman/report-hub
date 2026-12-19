@@ -68,5 +68,15 @@ Templates (paths like `columns[2].key`, `kpis[0].columnKey`): `REQUIRED`, `TOO_L
 `TEMPLATE_LOCKED` carries `errors[]` with code `LOCKED` for each locked field that changed (BR-11).
 
 ### Row error codes (inside `errors[]` of `UPLOAD_VALIDATION_FAILED`)
-`HEADER_MISSING` · `HEADER_UNKNOWN` · `REQUIRED` · `NOT_A_NUMBER` · `NOT_A_DATE` · `BELOW_MIN` · `ABOVE_MAX` ·
-`DATE_OUTSIDE_MONTH` (BR-10) · `TOO_MANY_ROWS` (BR-02) · `BAD_ENCODING` (CSV not UTF-8)
+`HEADER_MISSING` · `HEADER_UNKNOWN` · `HEADER_DUPLICATE` · `REQUIRED` · `NOT_A_NUMBER` · `NOT_A_DATE` · `BELOW_MIN` ·
+`ABOVE_MAX` · `DATE_OUTSIDE_MONTH` (BR-10) · `TEXT_TOO_LONG` (> 500 characters) · `EXTRA_VALUE` (a value in a column
+with no header; `column` is the spreadsheet letter) · `TOO_MANY_ROWS` (BR-02) · `NO_ROWS` (only a header) ·
+`WRONG_DELIMITER` (CSV separated by `;`)
+
+Each item: `row` (the file's own row number, header = 1; absent for a whole-file problem such as `NO_ROWS`),
+`column` (the header as the file wrote it), `code`, `message` (English), `value` (the bad cell, at most 50
+characters; absent for header and file problems and empty cells). The 422 body adds `totalErrors` and `truncated`:
+at most 1,000 items are returned, all are counted (spec F4 D-1).
+
+A CSV that isn't valid UTF-8 is not a row problem: it is `415 UNSUPPORTED_FILE_TYPE` with the detail code
+`BAD_ENCODING` and the hint "save as CSV UTF-8".
