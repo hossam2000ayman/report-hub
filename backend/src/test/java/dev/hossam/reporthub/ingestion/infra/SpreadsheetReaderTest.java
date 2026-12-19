@@ -301,6 +301,17 @@ class SpreadsheetReaderTest {
         // commas inside quotes are text, not columns
         String quoted = "\"" + ",".repeat(5_000) + "\"\n";
         assertThat(readAll(file("q.csv", TestSpreadsheets.csv(quoted)), "q.csv").get(1)).hasSize(1);
+        // a quote in the middle of a field is plain text (Commons CSV's rule), so these commas
+        // count
+        String midQuote = "a\"b" + ",".repeat(1_024) + "\n";
+        assertThat(refusal("mid.csv", TestSpreadsheets.csv(midQuote)))
+                .isEqualTo(Reason.TOO_MANY_COLUMNS);
+        // escaped quotes keep the field open; CR-only line ends count as records
+        String escaped = "\"say \"\"hi\"\", ok\",2\r3,4\r\n";
+        Map<Integer, List<RawCell>> rows =
+                readAll(file("esc.csv", TestSpreadsheets.csv(escaped)), "esc.csv");
+        assertThat(displays(rows.get(1))).containsExactly("say \"hi\", ok", "2");
+        assertThat(displays(rows.get(2))).containsExactly("3", "4");
     }
 
     @Test

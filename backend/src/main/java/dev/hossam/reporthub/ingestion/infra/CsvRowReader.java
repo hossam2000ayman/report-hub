@@ -38,6 +38,10 @@ final class CsvRowReader {
                 Reader reader = new ReaderLimits.CsvLimit(utf8(skipBom(in)));
                 CSVParser parser = FORMAT.parse(reader)) {
             for (CSVRecord record : parser) {
+                if (record.size()
+                        > ReaderLimits.MAX_COLUMNS) { // CsvLimit already counts; belt and braces
+                    throw new UnreadableFileException(Reason.TOO_MANY_COLUMNS);
+                }
                 List<RawCell> cells = new ArrayList<>(record.size());
                 for (String value : record) {
                     cells.add(RawCell.text(value));

@@ -46,9 +46,15 @@ final class ReaderLimits {
         }
     }
 
-    /** Refuses an XML tag longer than {@link #MAX_XML_TAG_BYTES}. UTF-8 never hides {@code < >}. */
+    /**
+     * Refuses an XML tag longer than {@link #MAX_XML_TAG_BYTES}. A {@code >} inside a quoted
+     * attribute value doesn't end the tag (legal XML), so quotes are tracked. UTF-8 never hides
+     * these ASCII bytes inside a multi-byte character. Comments and CDATA count as tags: Excel
+     * writes neither, so a long one is refused too.
+     */
     static final class XmlTagLimit extends FilterInputStream {
         private boolean inTag;
+        private int quote; // 0, or the quote character an attribute value is open with
         private int tagBytes;
 
         XmlTagLimit(InputStream in) {
@@ -74,13 +80,25 @@ final class ReaderLimits {
         }
 
         private void see(int b) throws Exceeded {
-            if (b == '<') {
-                inTag = true;
-                tagBytes = 0;
+            if (!inTag) {
+                if (b == '<') {
+                    inTag = true;
+                    quote = 0;
+                    tagBytes = 0;
+                }
+                return;
+            }
+            if (++tagBytes > MAX_XML_TAG_BYTES) {
+                throw new Exceeded(Reason.TOO_MUCH_DATA);
+            }
+            if (quote != 0) {
+                if (b == quote) {
+                    quote = 0;
+                }
+            } else if (b == '"' || b == '\'') {
+                quote = b;
             } else if (b == '>') {
                 inTag = false;
-            } else if (inTag && ++tagBytes > MAX_XML_TAG_BYTES) {
-                throw new Exceeded(Reason.TOO_MUCH_DATA);
             }
         }
     }
@@ -88,9 +106,19 @@ final class ReaderLimits {
     /**
      * Counts fields, field length and records of an RFC 4180 CSV as it is read, before Commons CSV
      * builds a record: a line of a million commas is refused instead of becoming a million cells.
+     * Follows Commons CSV's lexer exactly: a quote opens a quoted field only as a field's first
+     * character, {@code ""} inside it is an escaped quote, and CR, LF or CRLF end a record.
      */
     static final class CsvLimit extends FilterReader {
-        private boolean inQuotes;
+        private enum State {
+            FIELD_START,
+            UNQUOTED,
+            QUOTED,
+            QUOTE_IN_QUOTED
+        }
+
+        private State state = State.FIELD_START;
+        private boolean afterCr;
         private int fieldsInRecord = 1;
         private int fieldChars;
         private int records = 1;
@@ -118,23 +146,58 @@ final class ReaderLimits {
         }
 
         private void see(char c) throws Exceeded {
-            if (c == '"') {
-                inQuotes = !inQuotes; // an escaped "" flips twice: no change
-            } else if (!inQuotes && c == ',') {
+            boolean lfAfterCr = afterCr && c == '\n';
+            afterCr = c == '\r';
+            switch (state) {
+                case QUOTED -> {
+                    if (c == '"') {
+                        state = State.QUOTE_IN_QUOTED;
+                    } else {
+                        countChar(); // commas and line breaks are text here
+                    }
+                }
+                case QUOTE_IN_QUOTED -> {
+                    if (c == '"') {
+                        state = State.QUOTED; // "" = one quote character
+                        countChar();
+                    } else {
+                        outside(c, lfAfterCr);
+                    }
+                }
+                case FIELD_START -> {
+                    if (c == '"') {
+                        state = State.QUOTED;
+                    } else {
+                        outside(c, lfAfterCr);
+                    }
+                }
+                case UNQUOTED -> outside(c, lfAfterCr);
+            }
+        }
+
+        /** A character outside quotes: a delimiter, a line break, or field text. */
+        private void outside(char c, boolean lfAfterCr) throws Exceeded {
+            if (c == ',') {
+                state = State.FIELD_START;
                 fieldChars = 0;
                 if (++fieldsInRecord > MAX_COLUMNS) {
                     throw new Exceeded(Reason.TOO_MANY_COLUMNS);
                 }
-                return;
-            } else if (!inQuotes && c == '\n') {
-                fieldsInRecord = 1;
+            } else if (c == '\r' || c == '\n') {
+                state = State.FIELD_START;
                 fieldChars = 0;
-                if (++records > MAX_ROWS_READ) {
+                fieldsInRecord = 1;
+                if (!lfAfterCr && ++records > MAX_ROWS_READ) {
                     throw new Exceeded(Reason.TOO_MUCH_DATA);
                 }
-                return;
+            } else {
+                state = State.UNQUOTED;
+                countChar();
             }
-            if (++fieldChars > MAX_CELL_CHARS + 2) { // + 2: the quotes around a quoted field
+        }
+
+        private void countChar() throws Exceeded {
+            if (++fieldChars > MAX_CELL_CHARS) {
                 throw new Exceeded(Reason.TOO_MUCH_DATA);
             }
         }
