@@ -29,6 +29,11 @@ const router = createRouter({
       meta: { roles: ['ADMIN'] }, // spec F1 §5: ADMIN only (the server checks too)
     },
     {
+      path: '/templates',
+      name: 'templates',
+      component: () => import('@/views/TemplatesView.vue'),
+    },
+    {
       path: '/sites',
       name: 'sites',
       component: () => import('@/views/SitesView.vue'),
