@@ -96,3 +96,30 @@ One entry per session (template in `../../00-ai-native-sdlc-tutor-roadmap.md` §
   to serialise a race (tested with two transactions), Postgres aborts a transaction after one failed statement,
   PowerShell traps (comma vs +, R alias, .NET relative paths).
 - Next: review F2/F3, then F4 (upload & validation, risk #1).
+
+## Session — 2026-12-19 — F4 started (F4.1, F4.2, F4.3a); stopped before F4.3b
+- Done (stacked branches, all pushed, no PRs opened yet): F4.1 `feat/F4.1-validators` pure validators (cells,
+  headers AR/EN, rows, 50,000-row stop, 1,000-error cap); F4.2 `feat/F4.2-streaming-readers` file type detection,
+  streaming xlsx (own SAX handlers) and CSV readers, `memoryTest` (9.4 MB, 50,000 rows, -Xmx384m, ~5 s) + 2
+  hardening commits; F4.3a `feat/F4.3a-kpi-data` V6/V7, KPI math, severity, KpiService, UploadRows port.
+  Backend 399 tests (incl. memoryTest), all green. Plan: `docs/plans/F4-plan.md`.
+- Decisions: datasets exposes its template model with a type-level `@NamedInterface("model")` (repository stays
+  internal; proved by a probe that made the Modulith test fail); new row code `EXTRA_VALUE`; new 415 reason
+  `TOO_MANY_COLUMNS`; Apache Commons CSV 1.14.1 added (Apache-2.0); the UploadRows JDBC adapter moved from
+  F4.3b into F4.3a.
+- I learned (tech): why XSSFWorkbook runs out of memory and SAX doesn't; Excel stores 23.4 as 23.399999999999999;
+  OLE2 = old .xls and encrypted .xlsx; strict UTF-8 decoding; a limit filter must read input exactly like the
+  real parser does, or it can be bypassed (parser differential).
+- Problems + how solved: 3 automated security-review rounds on the readers (wide CSV records, styled cells at
+  column XFD, long XML tags, quote handling) fixed in `dd0f1b2` and `c9f76d8`. I pushed f9926ff with 7 failing
+  tests (KpiServiceTests left data in a shared test database); fixed in 32c6e9f. Commits are now gated on a
+  green build.
+- Next session, in this order:
+  1. **Open security finding (medium) on F4.2:** `ReaderLimits.XmlTagLimit` counts bytes, but an xlsx part saved
+     as UTF-16 could make the byte view differ from the parser's. Fix: decode each XML part with a strict UTF-8
+     decoder into a Reader, apply the tag limit on characters, pass it with `InputSource.setCharacterStream`
+     (Excel always writes UTF-8; anything else → DAMAGED), plus a test with a UTF-16 part.
+  2. F4.3b upload use case (`POST /api/uploads`): check order of spec §3, two passes, supersede, batch insert
+     (`reWriteBatchedInserts=true`), KPIs, audit, 422 body with `totalErrors`/`truncated`, `reason` on 415, and a
+     limit on concurrent file checks (memory when several big uploads arrive at once).
+  3. F4.4 list + history, F4.5 upload screen, then the F4 review stop and PRs.
