@@ -25,6 +25,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -94,6 +95,15 @@ class KpiServiceTests {
                                         kpi("max_humidity", Aggregation.MAX, "humidity_pct"),
                                         kpi("notes", Aggregation.COUNT, "note")),
                                 Set.of(siteId)));
+    }
+
+    /**
+     * This class shares its Spring context, and so its database, with tests that expect no users
+     * (e.g. FirstAdminBootstrapTests): leave nothing behind.
+     */
+    @AfterEach
+    void cleanUp() {
+        TestDatabase.deleteUsersAndSites(jdbc);
     }
 
     private long kpiId(String code) {
