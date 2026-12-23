@@ -33,7 +33,14 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(ApiException.class)
     ResponseEntity<ProblemDetail> handleApi(ApiException ex) {
-        return respond(Problems.of(ex.code(), ex.getMessage(), ex.errors()));
+        ProblemDetail problem = Problems.of(ex.code(), ex.getMessage(), ex.errors());
+        ex.properties().forEach(problem::setProperty);
+        if (ex.code() == ErrorCode.SERVER_BUSY) {
+            return ResponseEntity.status(problem.getStatus())
+                    .header(HttpHeaders.RETRY_AFTER, "10")
+                    .body(problem);
+        }
+        return respond(problem);
     }
 
     /** 429 with {@code Retry-After} in seconds (api-conventions, spec F1 §3 rate limit). */

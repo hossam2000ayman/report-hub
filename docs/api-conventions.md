@@ -47,12 +47,14 @@ Never a stack trace. `errors[]` appears for validation problems only.
 | 409 | `DUPLICATE` | Unique value taken (site code, user email, KPI code) |
 | 409 | `TEMPLATE_LOCKED` | Column change on a template that has uploads (BR-11) |
 | 409 | `SITE_INACTIVE` | Upload for a deactivated site (BR-08) |
+| 409 | `TEMPLATE_NOT_ASSIGNED` | Upload of a template that isn't assigned to the site (spec F3 D-4) |
 | 409 | `SELF_CHANGE_NOT_ALLOWED` | Admin changes their own role or active flag, or resets their own password (no self-lockout) |
-| 413 | `FILE_TOO_LARGE` | File > 10 MB (BR-02), or company logo > 1 MB (F2) |
-| 415 | `UNSUPPORTED_FILE_TYPE` | Not `.xlsx`/`.csv` (BR-02); logo not a real PNG/JPEG by its bytes (F2) |
+| 413 | `FILE_TOO_LARGE` | File > 10 MB (BR-02), or an xlsx that unpacks to too much (`reason: TOO_MUCH_DATA`), or company logo > 1 MB (F2) |
+| 415 | `UNSUPPORTED_FILE_TYPE` | Not a real `.xlsx`/`.csv` by its bytes and name (BR-02), with a `reason` (below); logo not a real PNG/JPEG by its bytes (F2) |
 | 422 | `UPLOAD_VALIDATION_FAILED` | Any row/header error; `errors[]` has every error (BR-02, BR-03, BR-10) |
 | 429 | `TOO_MANY_ATTEMPTS` | 5 failed sign-ins for the same email + IP in 15 min; `Retry-After` header in seconds (threat model) |
 | 500 | `INTERNAL_ERROR` | Unexpected; logged with the request ID |
+| 503 | `SERVER_BUSY` | Too many files are being checked at once (memory budget); `Retry-After` in seconds |
 
 ### Field error codes (inside `errors[]` of `VALIDATION_FAILED`)
 Bean Validation names (`NotBlank`, `Size`, …) for plain format problems, plus these business codes:
@@ -78,5 +80,14 @@ Each item: `row` (the file's own row number, header = 1; absent for a whole-file
 characters; absent for header and file problems and empty cells). The 422 body adds `totalErrors` and `truncated`:
 at most 1,000 items are returned, all are counted (spec F4 D-1).
 
-A CSV that isn't valid UTF-8 is not a row problem: it is `415 UNSUPPORTED_FILE_TYPE` with the detail code
-`BAD_ENCODING` and the hint "save as CSV UTF-8".
+A CSV that isn't valid UTF-8 is not a row problem: it is `415 UNSUPPORTED_FILE_TYPE` with `reason: BAD_ENCODING`
+and the hint "save as CSV UTF-8".
+
+### File reasons (`reason` on 415 / 413 of `POST /uploads`)
+`WRONG_TYPE` (not a real .xlsx / .csv, or name and bytes disagree) · `OLD_OR_ENCRYPTED` (.xls or a password) ·
+`STRICT_OOXML` · `DAMAGED` · `BAD_ENCODING` (CSV not UTF-8) · `TOO_MANY_COLUMNS` (values in more than 1,024 columns) ·
+`TOO_MUCH_DATA` (413: the file unpacks to too much). `detail` holds an English hint; the SPA translates `reason`.
+
+### Upload form field codes (400 `VALIDATION_FAILED`)
+`siteId`, `templateId`: `REQUIRED`, `INVALID` · `month`: `REQUIRED`, `INVALID` (not `YYYY-MM`), `FUTURE_MONTH`
+(after the current month in the company time zone, spec F4 D-6) · `file`: `REQUIRED`.

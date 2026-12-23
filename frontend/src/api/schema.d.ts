@@ -416,13 +416,27 @@ export interface components {
             errors?: components["schemas"]["FieldError"][];
         };
         FieldError: {
-            /** @description File row number (uploads only) */
+            /** @description File row number, header = 1 (uploads only; absent for a whole-file problem) */
             row?: number;
-            /** @description Column header or request field */
+            /** @description Column header as the file wrote it, a spreadsheet letter, or a request field */
             column?: string;
             /** @example NOT_A_NUMBER */
             code: string;
             message: string;
+            /** @description The bad cell (uploads only; absent for header and file problems) */
+            value?: string;
+        };
+        UploadRejection: components["schemas"]["Problem"] & {
+            /** @description All problems found; errors[] holds at most 1,000 */
+            totalErrors: number;
+            truncated: boolean;
+        };
+        FileProblem: components["schemas"]["Problem"] & {
+            /**
+             * @description Why the file can't be read; the SPA shows a hint for each
+             * @enum {string}
+             */
+            reason?: "WRONG_TYPE" | "OLD_OR_ENCRYPTED" | "STRICT_OOXML" | "DAMAGED" | "BAD_ENCODING" | "TOO_MANY_COLUMNS" | "TOO_MUCH_DATA";
         };
         LoginRequest: {
             /** Format: email */
@@ -600,7 +614,13 @@ export interface components {
             version: number;
             /** @enum {string} */
             status: "ACTIVE" | "SUPERSEDED";
+            /** @description Path and control characters removed, max 255 characters */
             fileName: string;
+            /**
+             * Format: int64
+             * @description Bytes
+             */
+            fileSize: number;
             rowCount: number;
             /** @description Display name */
             uploadedBy: string;
@@ -677,15 +697,6 @@ export interface components {
         };
     };
     responses: {
-        /** @description Error */
-        Problem: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "application/problem+json": components["schemas"]["Problem"];
-            };
-        };
         /** @description Request invalid (VALIDATION_FAILED) */
         ValidationFailed: {
             headers: {
@@ -722,7 +733,7 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
-        /** @description DUPLICATE, TEMPLATE_LOCKED, SITE_INACTIVE or SELF_CHANGE_NOT_ALLOWED */
+        /** @description DUPLICATE, TEMPLATE_LOCKED, SITE_INACTIVE, TEMPLATE_NOT_ASSIGNED or SELF_CHANGE_NOT_ALLOWED */
         Conflict: {
             headers: {
                 [name: string]: unknown;
@@ -742,13 +753,13 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
-        /** @description UPLOAD_VALIDATION_FAILED; errors[] lists every row error; nothing saved (BR-02) */
+        /** @description UPLOAD_VALIDATION_FAILED; errors[] lists the first 1,000 problems with row, column, code and value; nothing saved (BR-02, spec F4 D-1) */
         UploadValidationFailed: {
             headers: {
                 [name: string]: unknown;
             };
             content: {
-                "application/problem+json": components["schemas"]["Problem"];
+                "application/problem+json": components["schemas"]["UploadRejection"];
             };
         };
     };
@@ -1418,17 +1429,64 @@ export interface operations {
             /** @description Accepted; replaces any active upload for the same month (BR-01) */
             201: {
                 headers: {
+                    /** @description The upload's history (US-08) */
+                    Location?: string;
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["UploadResult"];
                 };
             };
+            /** @description VALIDATION_FAILED: a form field is missing or invalid (field codes REQUIRED, INVALID, FUTURE_MONTH) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
-            409: components["responses"]["Conflict"];
-            413: components["responses"]["Problem"];
-            415: components["responses"]["Problem"];
+            404: components["responses"]["NotFound"];
+            /** @description SITE_INACTIVE (BR-08) or TEMPLATE_NOT_ASSIGNED (spec F3 D-4) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description FILE_TOO_LARGE; over 10 MB, or reason TOO_MUCH_DATA for a file that unpacks to too much */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["FileProblem"];
+                };
+            };
+            /** @description UNSUPPORTED_FILE_TYPE with a reason (BR-02) */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["FileProblem"];
+                };
+            };
             422: components["responses"]["UploadValidationFailed"];
+            /** @description SERVER_BUSY; too many files are being checked at once (Retry-After in seconds) */
+            503: {
+                headers: {
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     getUploadHistory: {

@@ -20,11 +20,14 @@ public enum ErrorCode {
     DUPLICATE(HttpStatus.CONFLICT, "Already exists"),
     TEMPLATE_LOCKED(HttpStatus.CONFLICT, "Template columns are locked"),
     SITE_INACTIVE(HttpStatus.CONFLICT, "Site is inactive"),
+    TEMPLATE_NOT_ASSIGNED(HttpStatus.CONFLICT, "Template not assigned to this site"),
     SELF_CHANGE_NOT_ALLOWED(HttpStatus.CONFLICT, "You can't change your own role or status"),
     FILE_TOO_LARGE(HttpStatus.CONTENT_TOO_LARGE, "File is too large"),
     UNSUPPORTED_FILE_TYPE(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "Unsupported file type"),
     UPLOAD_VALIDATION_FAILED(HttpStatus.UNPROCESSABLE_CONTENT, "Upload validation failed"),
     TOO_MANY_ATTEMPTS(HttpStatus.TOO_MANY_REQUESTS, "Too many attempts"),
+    /** Too many big files are being checked at once; try again in a moment (memory budget). */
+    SERVER_BUSY(HttpStatus.SERVICE_UNAVAILABLE, "Server busy"),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "Internal error");
 
     private final HttpStatus status;

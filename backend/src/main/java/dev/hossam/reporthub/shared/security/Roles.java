@@ -15,5 +15,8 @@ public final class Roles {
 
     public static final String ADMIN_ONLY = "hasRole('ADMIN')";
 
+    /** Uploads (US-06): uploaders for their sites, admins for all (BR-05). */
+    public static final String UPLOADER_OR_ADMIN = "hasAnyRole('UPLOADER', 'ADMIN')";
+
     private Roles() {}
 }
