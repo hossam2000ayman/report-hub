@@ -152,6 +152,14 @@ class DemoSeeder implements ApplicationRunner {
                 ADMIN_EMAIL, properties.hasAdminPassword() ? properties.adminPassword() : null)) {
             log.info("Demo admin password set from the configuration; its sessions end.");
         }
+        // the public accounts take the password the banner advertises (GET /api/demo), also when
+        // DEMO_PASSWORD was rotated after the seed (H4: until now, sign-in failed until the next
+        // reset)
+        for (String email : List.of(UPLOADER_EMAIL, VIEWER_EMAIL)) {
+            if (accounts.alignPassword(email, properties.password())) {
+                log.info("Demo account password set from the configuration; its sessions end.");
+            }
+        }
         Actor system = new Actor(0, Roles.ADMIN, Set.of());
         if (!siteQueries.visibleIds(system).isEmpty()) {
             log.info("Demo seed skipped: the database already has sites.");

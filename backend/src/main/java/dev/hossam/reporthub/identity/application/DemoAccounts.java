@@ -59,7 +59,7 @@ public class DemoAccounts {
             PasswordPolicy.check(wanted)
                     .ifPresent(v -> {
                         throw new IllegalArgumentException(
-                                "The demo admin password breaks the policy: " + v);
+                                "A configured demo password breaks the policy: " + v);
                     });
         }
         var user = users.findByEmail(EmailAddress.of(email));
