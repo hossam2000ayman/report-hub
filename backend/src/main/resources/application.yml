@@ -22,6 +22,15 @@ server:
     session:
       cookie:
         same-site: lax # ADR-003; the cookie is also HttpOnly (Spring Session default)
+  # P-10: the client IP (sign-in rate limit) comes from Tomcat's RemoteIpValve. It trusts only
+  # private-network proxies and takes the rightmost X-Forwarded-For entry they didn't add, which a
+  # client can't fake. ("framework" would take the first entry, which the client writes itself.)
+  # Production: narrow the trusted proxies to the real reverse proxy with the env var
+  # SERVER_TOMCAT_REMOTEIP_INTERNALPROXIES (a regex of its addresses); see docs/threat-model.md.
+  request:
+    header:
+      forwarded:
+        strategy: web-server
 
 # Decision D-2: first admin on an empty database. Empty = skip (a warning is logged).
 reporthub:

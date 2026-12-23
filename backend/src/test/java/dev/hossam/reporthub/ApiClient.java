@@ -20,10 +20,17 @@ public class ApiClient {
     private final RestClient http;
     private final String baseUrl;
     private final Map<String, String> cookies = new LinkedHashMap<>();
+    private final Map<String, String> headers = new LinkedHashMap<>();
 
     public ApiClient(int port) {
         this.baseUrl = "http://localhost:" + port;
         this.http = RestClient.builder().baseUrl(baseUrl).build();
+    }
+
+    /** Sends this header on every following request, e.g. X-Forwarded-For as a proxy would. */
+    public ApiClient withHeader(String name, String value) {
+        headers.put(name, value);
+        return this;
     }
 
     public record Response(int status, HttpHeaders headers, String body) {
@@ -84,6 +91,7 @@ public class ApiClient {
 
     private Response send(HttpMethod method, URI uri, String json, boolean withCsrf) {
         var request = http.method(method).uri(uri);
+        headers.forEach(request::header);
         if (!cookies.isEmpty()) {
             request.header(HttpHeaders.COOKIE, cookieHeader());
         }

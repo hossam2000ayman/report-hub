@@ -1,9 +1,11 @@
 package dev.hossam.reporthub.identity.api;
 
+import dev.hossam.reporthub.identity.application.LoginAttemptLimiter;
 import dev.hossam.reporthub.identity.application.PasswordChangeService;
 import dev.hossam.reporthub.identity.application.SessionUser;
 import dev.hossam.reporthub.identity.domain.PasswordPolicy;
 import dev.hossam.reporthub.identity.domain.User;
+import dev.hossam.reporthub.shared.error.TooManyAttemptsException;
 import dev.hossam.reporthub.shared.security.Roles;
 import dev.hossam.reporthub.shared.security.SessionAttributes;
 import jakarta.servlet.http.HttpServletRequest;
@@ -48,6 +50,7 @@ class AuthController {
     private final CsrfTokenRepository csrfTokenRepository;
     private final Clock clock;
     private final PasswordChangeService passwordChangeService;
+    private final LoginAttemptLimiter loginAttemptLimiter;
     private final SecurityContextRepository securityContextRepository =
             new HttpSessionSecurityContextRepository();
     private final SecurityContextHolderStrategy contextHolder =
@@ -57,11 +60,13 @@ class AuthController {
             AuthenticationManager authenticationManager,
             CsrfTokenRepository csrfTokenRepository,
             Clock clock,
-            PasswordChangeService passwordChangeService) {
+            PasswordChangeService passwordChangeService,
+            LoginAttemptLimiter loginAttemptLimiter) {
         this.authenticationManager = authenticationManager;
         this.csrfTokenRepository = csrfTokenRepository;
         this.clock = clock;
         this.passwordChangeService = passwordChangeService;
+        this.loginAttemptLimiter = loginAttemptLimiter;
     }
 
     @PostMapping("/auth/login")
@@ -69,14 +74,28 @@ class AuthController {
             @Valid @RequestBody LoginRequest body,
             HttpServletRequest request,
             HttpServletResponse response) {
-        // No stored password is over 72 bytes (D-3), so this can't match; and BCrypt never sees it.
+        // No stored password is over 72 bytes (D-3), so this can never match; BCrypt never sees it.
+        // Rejected before the rate limiter on purpose: it isn't a guess, and counting these cheap
+        // requests would let someone churn the limiter's memory (security review).
         if (body.password().getBytes(StandardCharsets.UTF_8).length > PasswordPolicy.MAX_BYTES) {
             throw new BadCredentialsException("password too long");
         }
+
+        // Rate limit (spec F1 §3). The client IP is Tomcat's, after the trusted proxy's
+        // X-Forwarded-For entry was applied (P-10); never a header value read here directly.
+        // The attempt counts as a failure from here on; a right password clears it below.
+        String clientIp = request.getRemoteAddr();
+        loginAttemptLimiter
+                .tryAttempt(body.email(), clientIp)
+                .ifPresent(remaining -> {
+                    throw new TooManyAttemptsException(remaining);
+                });
+
         Authentication authentication =
                 authenticationManager.authenticate(
                         UsernamePasswordAuthenticationToken.unauthenticated(
                                 body.email(), body.password()));
+        loginAttemptLimiter.recordSuccess(body.email(), clientIp);
         SessionUser user = (SessionUser) authentication.getPrincipal();
 
         // 1. Session fixation: an id that existed before sign-in must not be valid after it.
