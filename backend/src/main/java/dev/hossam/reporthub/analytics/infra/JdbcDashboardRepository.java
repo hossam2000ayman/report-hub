@@ -48,6 +48,11 @@ class JdbcDashboardRepository implements DashboardRepository {
             limit ?
             """;
 
+    static final String OUTLIERS =
+            ALERTS.replace(
+                    "order by period_month desc, case severity when 'CRITICAL' then 0 else 1 end,",
+                    "order by case severity when 'CRITICAL' then 0 else 1 end, period_month desc,");
+
     private final JdbcClient jdbc;
 
     JdbcDashboardRepository(JdbcClient jdbc) {
@@ -72,12 +77,27 @@ class JdbcDashboardRepository implements DashboardRepository {
     @Override
     public Alerts alerts(
             Collection<Long> kpiIds, Collection<Long> siteIds, Period period, int limit) {
+        return alerts(ALERTS, kpiIds, siteIds, period, limit);
+    }
+
+    @Override
+    public Alerts outliers(
+            Collection<Long> kpiIds, Collection<Long> siteIds, Period period, int limit) {
+        return alerts(OUTLIERS, kpiIds, siteIds, period, limit);
+    }
+
+    private Alerts alerts(
+            String sql,
+            Collection<Long> kpiIds,
+            Collection<Long> siteIds,
+            Period period,
+            int limit) {
         if (kpiIds.isEmpty() || siteIds.isEmpty()) {
             return new Alerts(List.of(), 0);
         }
         long[] total = {0};
         List<StoredAlert> items = new ArrayList<>();
-        jdbc.sql(ALERTS)
+        jdbc.sql(sql)
                 .params(
                         kpiIds.toArray(Long[]::new),
                         siteIds.toArray(Long[]::new),

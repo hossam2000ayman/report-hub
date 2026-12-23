@@ -30,3 +30,14 @@ chart with Arabic labels correctly. Rules found by the spike, applied in F6:
 ## Learning notes (tutor mode)
 Arabic letters change shape depending on their neighbors. A PDF library must do that "shaping" itself,
 which is why we test it early.
+
+## Update 2026-12-23 (F6, autopilot): versions and licences
+- Pinned: OpenHTMLtoPDF **1.4.0** (on PDFBox 3.0.8, ICU4J 77.1, Batik 1.20), JFreeChart 1.5.6, Thymeleaf from Boot's BOM.
+- Licences checked: OpenHTMLtoPDF and JFreeChart are **LGPL-2.1+**, used unmodified as separate jars (fine for an
+  MIT app). **JFreeSVG is GPL**, so it is *not* used: charts are drawn by JFreeChart on **Batik's `SVGGraphics2D`**
+  (Apache-2.0, already pulled in by `openhtmltopdf-svg-support`). Spike rule 2 (integer SVG size + `viewBox`) still
+  applies to Batik's output.
+- Fonts: Noto Naskh Arabic v2.021 and Noto Sans (SIL OFL 1.1) bundled in `resources/fonts` with `OFL.txt` (rule 3).
+- The bundled fonts have no "≥" glyph: thresholds are written in words ("30 °C or more" / "30 °C أو أكثر").
+- The renderer loads nothing but the inline logo (`data:image/png|jpeg`): no network, no files (threat model, SSRF).
+

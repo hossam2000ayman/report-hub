@@ -7,11 +7,13 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.regex.Pattern;
+import org.springframework.modulith.NamedInterface;
 
 /**
  * The months a dashboard or report covers, both ends included (BR-07). The rules of spec F5 §2 are
  * here once, so the dashboard and the PDF (F6) refuse exactly the same periods.
  */
+@NamedInterface("model")
 public record Period(YearMonth from, YearMonth to) {
 
     /** Spec F5 D-3: bounds the answer and the charts; the demo has 24 months. */

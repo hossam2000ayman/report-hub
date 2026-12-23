@@ -26,6 +26,8 @@ public enum ErrorCode {
     UNSUPPORTED_FILE_TYPE(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "Unsupported file type"),
     UPLOAD_VALIDATION_FAILED(HttpStatus.UNPROCESSABLE_CONTENT, "Upload validation failed"),
     TOO_MANY_ATTEMPTS(HttpStatus.TOO_MANY_REQUESTS, "Too many attempts"),
+    /** One report per user and two in the app at a time (spec F6 D-2); Retry-After in seconds. */
+    REPORT_IN_PROGRESS(HttpStatus.TOO_MANY_REQUESTS, "Report in progress"),
     /** Too many big files are being checked at once; try again in a moment (memory budget). */
     SERVER_BUSY(HttpStatus.SERVICE_UNAVAILABLE, "Server busy"),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "Internal error");

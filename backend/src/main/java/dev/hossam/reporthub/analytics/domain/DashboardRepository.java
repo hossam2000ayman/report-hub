@@ -36,6 +36,9 @@ public interface DashboardRepository {
     /** All three groupings in one pass over the stored values. */
     List<Group> totals(Collection<Long> kpiIds, Collection<Long> siteIds, Period period);
 
+    /** Spec F6 BR-06: CRITICAL first, then newest month, then site and KPI (the PDF table). */
+    Alerts outliers(Collection<Long> kpiIds, Collection<Long> siteIds, Period period, int limit);
+
     /** Newest month first, then CRITICAL before WARNING, then site and KPI (stable order). */
     Alerts alerts(Collection<Long> kpiIds, Collection<Long> siteIds, Period period, int limit);
 }
