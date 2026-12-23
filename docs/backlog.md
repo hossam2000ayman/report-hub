@@ -82,8 +82,8 @@
 
 | ID | Task | Est (h) | Actual | Status |
 |---|---|---:|---:|---|
-| F6.1a | Report without charts: Thymeleaf template (AR/EN), OpenHTMLtoPDF + bundled Noto fonts, outlier table, throttle; `POST /api/reports` (spec D-6) | 5 | | ☐ |
-| F6.1b | JFreeChart SVG charts (spike rules), memory/time check with `-Xmx384m` | 3 | | ☐ |
+| F6.1a | Report without charts: Thymeleaf template (AR/EN), OpenHTMLtoPDF + bundled Noto fonts, outlier table, throttle; `POST /api/reports` (spec D-6) | 5 | | 🔍 in review: PDF without charts (OpenHTMLtoPDF 1.4, bundled Noto) |
+| F6.1b | JFreeChart SVG charts (spike rules), memory/time check with `-Xmx384m` | 3 | | 🔍 in review: Batik SVG charts (not JFreeSVG, GPL); 10 pages, 2.8 s, ~105 MB of 384 MB |
 | F6.2 | Frontend: S-07 report form (language, period, sites) + download | 3 | | ☐ |
 
 ## After the features (Phases 6–8)

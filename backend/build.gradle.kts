@@ -32,6 +32,8 @@ dependencies {
     implementation(libs.openhtmltopdf.rtl) // ICU bidi + Arabic shaping in the PDF
     implementation(libs.openhtmltopdf.svg) // SVG charts in the PDF (Batik)
     implementation(libs.thymeleaf) // report template, engine only (spec F6 D-3)
+    implementation(libs.jfreechart) // PDF charts (F6.1b), LGPL, unmodified
+    implementation(libs.batik.svggen) // charts as SVG (Apache-2.0; JFreeSVG is GPL, ADR-005 update)
     runtimeOnly(libs.postgresql)
 
     testImplementation(libs.spring.boot.starter.test)

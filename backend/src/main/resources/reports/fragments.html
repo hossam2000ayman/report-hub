@@ -1,7 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- ADR-005 spike rule 1: numbers + units, codes, dates and months keep their own order inside Arabic text. -->
+<!-- ADR-005 spike rule 1: numbers + units, codes, dates and months keep their own order inside Arabic text.
+     dir="ltr" alone isn't enough mid-way through an Arabic line in OpenHTMLtoPDF, so the value is also wrapped
+     in the Unicode isolate marks LRI (U+2066) ... PDI (U+2069), which the ICU bidi algorithm honours and the
+     renderer draws as nothing (OpenHtmlPdfWriterTest checks both). -->
 <html xmlns="http://www.w3.org/1999/xhtml" xmlns:th="http://www.thymeleaf.org">
 <body>
-<span th:fragment="ltr(value)" dir="ltr" class="ltr" th:text="${value}">24.6 °C</span>
+<span th:fragment="ltr(value)" dir="ltr" class="ltr" th:text="${lri + value + pdi}">24.6 °C</span>
 </body>
 </html>

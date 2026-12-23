@@ -37,6 +37,10 @@ class ThymeleafReportHtml implements HtmlWriter {
     public String write(ReportModel model) {
         Context context = new Context(Locale.forLanguageTag(model.lang()));
         context.setVariable("r", model);
+        // the Unicode isolate marks of the ltr fragment, by name so the template has no invisible
+        // text
+        context.setVariable("lri", "\u2066");
+        context.setVariable("pdi", "\u2069");
         return engine.process("reports/report", context);
     }
 }
