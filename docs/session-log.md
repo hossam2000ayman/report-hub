@@ -141,3 +141,29 @@ One entry per session (template in `../../00-ai-native-sdlc-tutor-roadmap.md` §
   refused with the "save as CSV UTF-8" hint. Fixed one bidi bug found there (Arabic times in the history table).
 - Local data: template "Climate (demo)" (id 2) on WH-01 with two November uploads.
 - Next: review F4 (PRs), then F5 dashboard.
+
+## Session — 2026-12-23 — F5, F7, F6 and H1–H4 in autopilot (stopped before D1)
+- Done: F5 dashboard (domain roll-ups and period rules, `GET /api/dashboard` with BR-05 in SQL, demo seed through
+  the real upload path, dashboard screen with filters in the URL, ECharts trend and by-site charts); F7 thresholds
+  (API with one-statement re-marking under the template lock, screen S-08, alert badges after upload); F6 PDF
+  (OpenHTMLtoPDF + Thymeleaf, Noto fonts, bidi isolates, SVG charts, reports screen, Export PDF from the dashboard);
+  H1 security fixes; H2 Playwright E2E on the real image; H3 demo mode; H4 accessibility and performance.
+  PRs #33–#46, stacked on #32.
+- Measured: NFR-01 dashboard median 8 ms on 911,810 rows; PDF Arabic 10 pages 2.8 s, ~105 MB of 384 MB heap;
+  mobile Lighthouse (signed in) dashboard 85, upload 94, reports 99, thresholds 95, accessibility 100 everywhere;
+  E2E 6/6 (2 flows + axe in English and Arabic).
+- Decisions: `demo` module (ADR-009) with `local`/`demo` profiles only; Batik SVG generator instead of JFreeSVG
+  (GPL) for PDF charts (ADR-005 updated); thresholds written in words in the PDF (the fonts have no "≥"); demo
+  admin has its own secret and is not advertised; demo restrictions as an `AccountPolicy` port in identity.
+- I learned (tech): GROUPING SETS for several roll-ups in one scan; Unicode isolates (LRI/PDI) to keep numbers in
+  order inside Arabic text; a zip bomb hides in parts a parser reads whole, so caps go by content type; async
+  components move a heavy library off the first paint; colour contrast is measurable (4.5:1).
+- Problems + how solved: five security-review rounds on the zip pre-check and three on demo mode, all fixed with
+  tests; createPDF closed the document (use createPDFWithoutClosing); Arabic legend order reversed (isolates);
+  vue-echarts height grew without bound (fixed-height wrapper); Lighthouse needed a really signed-in browser
+  (Chrome over CDP, signed in through the form). In H4 I first started the demo image on the dev database by
+  mistake (DB_NAME from infra/.env): the seeder skipped it and nothing changed, checked in the database.
+- Found in H4: rotating DEMO_PASSWORD on a seeded demo broke sign-in for the public accounts until the nightly
+  reset; fixed (`eb0ea18`).
+- Next: review and merge PRs #11–#46 in order; decide whether to publish a demo admin account; then D1 deploy
+  (Neon + Render, needs your accounts and secrets; choose a fresh DEMO_PASSWORD there).
