@@ -118,12 +118,54 @@ public class UploadService {
     public record Accepted(Upload upload, boolean replacedPrevious, List<KpiAlert> alerts) {}
 
     public Accepted accept(SignedInUser user, UploadForm form, UploadFile file) {
+        Checked checked = check(user, form, file != null);
+        String fileName = UploadFileName.clean(file.originalName());
+        CheckDeadline deadline = CheckDeadline.in(checkTimeLimit);
+        try (UploadGate.Permit permit = gate.enter(user.id())) {
+            Path temp = Files.createTempFile("reporthub-upload-", ".tmp"); // owner-only on POSIX
+            try {
+                file.copyTo(temp);
+                // 9. file type
+                Format format = reader.detect(temp, fileName);
+                RowSource rows = sink -> reader.read(temp, format, sink);
+                return checkAndStore(user, checked, fileName, file.size(), format, rows, deadline);
+            } finally {
+                Files.deleteIfExists(temp);
+            }
+        } catch (UnreadableFileException e) {
+            throw unreadable(e);
+        } catch (CheckDeadline.Exceeded e) {
+            log.info(
+                    "Upload stopped: checking took longer than {} (site {}, template {})",
+                    checkTimeLimit,
+                    checked.siteId(),
+                    checked.templateId());
+            throw unreadable(
+                    new UnreadableFileException(UnreadableFileException.Reason.TOO_MUCH_DATA));
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    /**
+     * Where the rows of one upload come from. It is read twice (pass 1 and pass 2) and must give
+     * the same rows both times.
+     */
+    @FunctionalInterface
+    interface RowSource {
+        void read(RowSink sink) throws UnreadableFileException;
+    }
+
+    /** Checks 3–7 of spec F4 §3 passed: the form is valid and the user may upload here. */
+    private record Checked(long siteId, long templateId, YearMonth month, Template template) {}
+
+    private Checked check(SignedInUser user, UploadForm form, boolean hasFile) {
         // 3. form fields, month not in the future (D-6)
         List<FieldProblem> problems = new ArrayList<>();
         Long siteId = id("siteId", form.siteId(), problems);
         Long templateId = id("templateId", form.templateId(), problems);
         YearMonth month = month(form.month(), problems);
-        if (file == null) {
+        if (!hasFile) {
             problems.add(new FieldProblem("file", "REQUIRED", "Choose a file."));
         }
         if (!problems.isEmpty()) {
@@ -141,47 +183,41 @@ public class UploadService {
             throw new ApiException(
                     ErrorCode.TEMPLATE_NOT_ASSIGNED, "This template isn't assigned to this site.");
         }
+        return new Checked(siteId, templateId, month, template);
+    }
 
-        String fileName = UploadFileName.clean(file.originalName());
-        CheckDeadline deadline = CheckDeadline.in(checkTimeLimit);
-        try (UploadGate.Permit permit = gate.enter(user.id())) {
-            Path temp = Files.createTempFile("reporthub-upload-", ".tmp"); // owner-only on POSIX
-            try {
-                file.copyTo(temp);
-                // 9. file type; 10. pass 1: headers, then rows, no database
-                Format format = reader.detect(temp, fileName);
-                UploadReport first =
-                        validate(temp, format, template.columns(), month, null, deadline);
-                if (!first.valid()) {
-                    throw rejected(first, siteId, templateId, month);
-                }
-                // 11. pass 2: lock, supersede, insert, KPIs, audit, commit
-                Target target =
-                        new Target(
-                                user.id(),
-                                siteId,
-                                templateId,
-                                month,
-                                fileName,
-                                file.size(),
-                                format);
-                return tx.execute(status -> store(target, temp, first, deadline));
-            } finally {
-                Files.deleteIfExists(temp);
-            }
-        } catch (UnreadableFileException e) {
-            throw unreadable(e);
-        } catch (CheckDeadline.Exceeded e) {
-            log.info(
-                    "Upload stopped: checking took longer than {} (site {}, template {})",
-                    checkTimeLimit,
-                    siteId,
-                    templateId);
-            throw unreadable(
-                    new UnreadableFileException(UnreadableFileException.Reason.TOO_MUCH_DATA));
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
+    /** 10. pass 1: headers, then rows, no database; 11. pass 2 in one transaction. */
+    private Accepted checkAndStore(
+            SignedInUser user,
+            Checked checked,
+            String fileName,
+            long fileSize,
+            Format format,
+            RowSource rows,
+            CheckDeadline deadline)
+            throws UnreadableFileException {
+        UploadReport first =
+                validate(
+                        rows,
+                        format,
+                        checked.template().columns(),
+                        checked.month(),
+                        null,
+                        deadline);
+        if (!first.valid()) {
+            throw rejected(first, checked.siteId(), checked.templateId(), checked.month());
         }
+        // 11. pass 2: lock, supersede, insert, KPIs, audit, commit
+        Target target =
+                new Target(
+                        user.id(),
+                        checked.siteId(),
+                        checked.templateId(),
+                        checked.month(),
+                        fileName,
+                        fileSize,
+                        format);
+        return tx.execute(status -> store(target, rows, first, deadline));
     }
 
     private record Target(
@@ -193,7 +229,7 @@ public class UploadService {
             long fileSize,
             Format format) {}
 
-    private Accepted store(Target t, Path file, UploadReport first, CheckDeadline deadline) {
+    private Accepted store(Target t, RowSource rows, UploadReport first, CheckDeadline deadline) {
         Template locked =
                 locks.lockForUpload(t.templateId()); // BR-11; serialises same-template uploads
         // re-checked under the lock: the site may have been deactivated, or the template unassigned
@@ -222,7 +258,7 @@ public class UploadService {
         UploadReport second;
         try {
             second =
-                    validate(file, t.format(), locked.columns(), t.month(), created.id(), deadline);
+                    validate(rows, t.format(), locked.columns(), t.month(), created.id(), deadline);
         } catch (UnreadableFileException e) {
             throw unreadable(e);
         }
@@ -282,7 +318,7 @@ public class UploadService {
      * come (pass 2); without it nothing is kept (pass 1). Memory stays flat either way.
      */
     private UploadReport validate(
-            Path file,
+            RowSource rows,
             Format format,
             List<TemplateColumn> columns,
             YearMonth month,
@@ -313,7 +349,7 @@ public class UploadService {
                         deadline.check();
                     }
                 };
-        reader.read(file, format, sink);
+        rows.read(sink);
         if (uploadId != null) {
             uploads.insertRows(uploadId, batch);
         }
