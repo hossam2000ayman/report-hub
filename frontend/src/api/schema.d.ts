@@ -325,7 +325,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Active uploads visible to the user (BR-05) */
+        /** Active uploads visible to the user (BR-05), newest first by default */
         get: operations["listUploads"];
         put?: never;
         /** Upload one file for one site, template and month; all-or-nothing (BR-02) */
@@ -1380,8 +1380,8 @@ export interface operations {
                 month?: components["schemas"]["Month"];
                 page?: components["parameters"]["Page"];
                 size?: components["parameters"]["Size"];
-                /** @description field,asc|desc */
-                sort?: components["parameters"]["Sort"];
+                /** @description uploadedAt (default, desc), month or siteId, then ,asc or ,desc (UNKNOWN_SORT otherwise) */
+                sort?: string;
             };
             header?: never;
             path?: never;
@@ -1509,8 +1509,16 @@ export interface operations {
                     "application/json": components["schemas"]["Upload"][];
                 };
             };
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
+            401: components["responses"]["Unauthorized"];
+            /** @description NOT_FOUND; the upload doesn't exist or isn't on one of the user's sites (spec F4 D-11) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     getDashboard: {

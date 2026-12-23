@@ -3,16 +3,19 @@ package dev.hossam.reporthub.ingestion.infra;
 import dev.hossam.reporthub.ingestion.domain.ParsedRow;
 import dev.hossam.reporthub.ingestion.domain.Upload;
 import dev.hossam.reporthub.ingestion.domain.UploadRepository;
+import dev.hossam.reporthub.ingestion.domain.UploadSort;
 import java.math.BigDecimal;
 import java.sql.Date;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -115,6 +118,81 @@ class JdbcUploadRepository implements UploadRepository {
         jdbc.sql("update upload set row_count = ? where id = ?")
                 .params(rowCount, uploadId)
                 .update();
+    }
+
+    @Override
+    public Page findActive(
+            Filter filter, Set<Long> visibleSites, int page, int size, UploadSort sort) {
+        StringBuilder where = new StringBuilder(" where status = 'ACTIVE'");
+        List<Object> params = new ArrayList<>();
+        if (visibleSites != null) {
+            where.append(" and site_id = any(?)"); // BR-05 in the query, never only in the UI
+            params.add(visibleSites.toArray(Long[]::new));
+        }
+        if (filter.siteId() != null) {
+            where.append(" and site_id = ?");
+            params.add(filter.siteId());
+        }
+        if (filter.templateId() != null) {
+            where.append(" and template_id = ?");
+            params.add(filter.templateId());
+        }
+        if (filter.month() != null) {
+            where.append(" and period_month = ?");
+            params.add(date(filter.month()));
+        }
+        long total =
+                jdbc.sql("select count(*) from upload" + where)
+                        .params(params)
+                        .query(Long.class)
+                        .single();
+        String column =
+                switch (sort.field()) { // whitelisted: the client's string is never part of the SQL
+                    case UPLOADED_AT -> "uploaded_at";
+                    case MONTH -> "period_month";
+                    case SITE_ID -> "site_id";
+                };
+        String direction = sort.ascending() ? "asc" : "desc";
+        List<Object> pageParams = new ArrayList<>(params);
+        pageParams.add(size);
+        pageParams.add((long) page * size);
+        List<Upload> items =
+                jdbc.sql(
+                                "select "
+                                        + COLUMNS
+                                        + " from upload"
+                                        + where
+                                        + " order by "
+                                        + column
+                                        + " "
+                                        + direction
+                                        + ", id "
+                                        + direction
+                                        + " limit ? offset ?")
+                        .params(pageParams)
+                        .query(JdbcUploadRepository::upload)
+                        .list();
+        return new Page(items, total);
+    }
+
+    @Override
+    public Optional<Upload> findById(long uploadId) {
+        return jdbc.sql("select " + COLUMNS + " from upload where id = ?")
+                .param(uploadId)
+                .query(JdbcUploadRepository::upload)
+                .optional();
+    }
+
+    @Override
+    public List<Upload> versions(long siteId, long templateId, YearMonth month) {
+        return jdbc.sql(
+                        "select "
+                                + COLUMNS
+                                + " from upload where site_id = ? and template_id = ?"
+                                + " and period_month = ? order by version desc")
+                .params(siteId, templateId, date(month))
+                .query(JdbcUploadRepository::upload)
+                .list();
     }
 
     /** ADR-004: numbers as JSON numbers, dates as "yyyy-MM-dd", texts as strings. */
