@@ -80,6 +80,15 @@ final class ZipPrecheck {
 
     private static final String CONTENT_TYPES = "[content_types].xml";
     private static final String ROOT_RELS = "_rels/.rels";
+    private static final String CT_NS =
+            "http://schemas.openxmlformats.org/package/2006/content-types";
+    private static final String RELS_NS =
+            "http://schemas.openxmlformats.org/package/2006/relationships";
+
+    /** A plain part path: no dot segments, no "//", escapes, queries, fragments or schemes. */
+    private static final java.util.regex.Pattern PLAIN_TARGET =
+            java.util.regex.Pattern.compile("[a-z0-9_\\-]+(/[a-z0-9_\\-]+)*\\.[a-z0-9]+");
+
     private static final String RELS_TYPE =
             "application/vnd.openxmlformats-package.relationships+xml";
     private static final String WORKBOOK_TYPE = XlsxRowReader.WORKBOOK_TYPE;
@@ -187,24 +196,50 @@ final class ZipPrecheck {
         Map<String, String> byPart = new HashMap<>();
         parse(
                 xml,
-                (local, a) -> {
-                    String type = a.getValue("ContentType");
-                    if (type == null) {
+                (ns, local, a) -> {
+                    // only the content-types namespace, no duplicates: nothing can mask a part
+                    if (!CT_NS.equals(ns)) {
+                        throw new UnreadableFileException(Reason.DAMAGED);
+                    }
+                    if (local.equals("Types")) {
                         return;
                     }
+                    String type = a.getValue("ContentType");
+                    String extension = a.getValue("Extension");
+                    String partName = a.getValue("PartName");
+                    if (type == null) {
+                        throw new UnreadableFileException(Reason.DAMAGED);
+                    }
                     type = type.strip();
-                    if (local.equals("Default") && a.getValue("Extension") != null) {
-                        byExtension.put(a.getValue("Extension").toLowerCase(Locale.ROOT), type);
-                    } else if (local.equals("Override") && a.getValue("PartName") != null) {
-                        String part = a.getValue("PartName").toLowerCase(Locale.ROOT);
-                        byPart.put(part.startsWith("/") ? part.substring(1) : part, type);
+                    String old;
+                    if (local.equals("Default") && extension != null) {
+                        old = byExtension.put(extension.toLowerCase(Locale.ROOT), type);
+                    } else if (local.equals("Override") && partName != null) {
+                        String part = partName.toLowerCase(Locale.ROOT);
+                        old = byPart.put(part.startsWith("/") ? part.substring(1) : part, type);
+                    } else {
+                        throw new UnreadableFileException(Reason.DAMAGED);
+                    }
+                    if (old != null) {
+                        throw new UnreadableFileException(Reason.DAMAGED);
                     }
                 });
         return new Types(byExtension, byPart);
     }
 
+    /** Throws to refuse the file. */
     private interface ElementHandler {
-        void start(String localName, Attributes attributes);
+        void start(String namespace, String localName, Attributes attributes)
+                throws UnreadableFileException;
+    }
+
+    /** SAX can't carry our checked exception; it travels inside this one. */
+    private static final class Refused extends SAXException {
+        private final UnreadableFileException reason;
+
+        Refused(UnreadableFileException reason) {
+            this.reason = reason;
+        }
     }
 
     /** A small, capped part with a hardened SAX parser (no DTDs, no external entities). */
@@ -220,10 +255,17 @@ final class ZipPrecheck {
                             new DefaultHandler() {
                                 @Override
                                 public void startElement(
-                                        String uri, String local, String q, Attributes a) {
-                                    handler.start(local, a);
+                                        String uri, String local, String q, Attributes a)
+                                        throws SAXException {
+                                    try {
+                                        handler.start(uri, local, a);
+                                    } catch (UnreadableFileException e) {
+                                        throw new Refused(e);
+                                    }
                                 }
                             });
+        } catch (Refused e) {
+            throw e.reason;
         } catch (SAXException | javax.xml.parsers.ParserConfigurationException | IOException e) {
             throw new UnreadableFileException(Reason.DAMAGED);
         }
@@ -243,26 +285,41 @@ final class ZipPrecheck {
         try (InputStream in = zip.getInputStream(entry)) {
             xml = readCapped(in, MAX_PART_BYTES);
         }
+        Set<String> names = new HashSet<>();
+        entries.forEach(e -> names.add(e.getName().toLowerCase(Locale.ROOT)));
         Set<String> targets = new HashSet<>();
-        String[] workbook = {null};
+        List<String> workbooks = new ArrayList<>();
         boolean[] strict = {false};
         parse(
                 xml,
-                (local, a) -> {
-                    if (!local.equals("Relationship") || a.getValue("Target") == null) {
+                (ns, local, a) -> {
+                    if (!RELS_NS.equals(ns)) {
+                        throw new UnreadableFileException(Reason.DAMAGED);
+                    }
+                    if (local.equals("Relationships")) {
                         return;
                     }
-                    if ("External".equals(a.getValue("TargetMode"))) {
-                        return; // not a part of this file
+                    String rawTarget = a.getValue("Target");
+                    if (!local.equals("Relationship") || rawTarget == null) {
+                        throw new UnreadableFileException(Reason.DAMAGED);
                     }
-                    String target = a.getValue("Target").strip().toLowerCase(Locale.ROOT);
-                    target = target.startsWith("/") ? target.substring(1) : target;
                     String type = a.getValue("Type") == null ? "" : a.getValue("Type").strip();
-                    if (type.equals(OFFICE_DOCUMENT)) {
-                        workbook[0] = target;
-                    }
                     if (type.equals(STRICT_OFFICE_DOCUMENT)) {
                         strict[0] = true;
+                        return;
+                    }
+                    if (a.getValue("TargetMode") != null
+                            && !"Internal".equals(a.getValue("TargetMode"))) {
+                        throw new UnreadableFileException(Reason.DAMAGED); // nothing external
+                    }
+                    String target = rawTarget.strip().toLowerCase(Locale.ROOT);
+                    target = target.startsWith("/") ? target.substring(1) : target;
+                    // only plain paths that name an entry: POI can't resolve them differently
+                    if (!PLAIN_TARGET.matcher(target).matches() || !names.contains(target)) {
+                        throw new UnreadableFileException(Reason.DAMAGED);
+                    }
+                    if (type.equals(OFFICE_DOCUMENT)) {
+                        workbooks.add(target);
                     }
                     if (!type.equals(THUMBNAIL)) {
                         targets.add(target);
@@ -271,7 +328,7 @@ final class ZipPrecheck {
         if (strict[0]) {
             throw new UnreadableFileException(Reason.STRICT_OOXML); // the hint users need
         }
-        if (workbook[0] == null || !WORKBOOK_TYPE.equals(types.of(workbook[0]))) {
+        if (workbooks.size() != 1 || !WORKBOOK_TYPE.equals(types.of(workbooks.getFirst()))) {
             throw new UnreadableFileException(Reason.WRONG_TYPE); // not a normal workbook
         }
         return targets;

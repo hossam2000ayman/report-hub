@@ -370,6 +370,48 @@ class SpreadsheetReaderTest {
         assertThat(refusal("wb.xlsx", big)).isIn(Reason.TOO_MUCH_DATA, Reason.WRONG_TYPE);
     }
 
+    /** Root relationships POI would resolve differently from a plain path are refused. */
+    @Test
+    void BR02_unusualRootTargetsRefused() throws Exception {
+        byte[] plain = TestSpreadsheets.xlsx(List.of(List.of("Date"), List.of("2026-10-01")));
+
+        byte[] dotted =
+                TestSpreadsheets.rewriteZip(
+                        plain,
+                        "_rels/.rels",
+                        t ->
+                                t.replace(
+                                        "Target=\"xl/workbook.xml\"",
+                                        "Target=\"./xl/workbook.xml\""));
+        assertThat(refusal("dotted.xlsx", dotted)).isIn(Reason.DAMAGED, Reason.WRONG_TYPE);
+
+        byte[] external =
+                TestSpreadsheets.rewriteZip(
+                        plain,
+                        "_rels/.rels",
+                        t ->
+                                t.replace(
+                                        "Target=\"xl/workbook.xml\"",
+                                        "Target=\"xl/workbook.xml\" TargetMode=\"External\""));
+        assertThat(refusal("external.xlsx", external)).isIn(Reason.DAMAGED, Reason.WRONG_TYPE);
+    }
+
+    /** A content-types entry in a foreign namespace can't mask a part (namespace confusion). */
+    @Test
+    void BR02_foreignNamespaceInContentTypesRefused() throws Exception {
+        byte[] plain = TestSpreadsheets.xlsx(List.of(List.of("Date"), List.of("2026-10-01")));
+        byte[] masked =
+                TestSpreadsheets.rewriteZip(
+                        plain,
+                        "[Content_Types].xml",
+                        t ->
+                                t.replace(
+                                        "</Types>",
+                                        "<x:Override xmlns:x=\"urn:other\" PartName=\"/docProps/core.xml\" ContentType=\"image/png\"/></Types>"));
+
+        assertThat(refusal("masked.xlsx", masked)).isEqualTo(Reason.DAMAGED);
+    }
+
     /** Names that two zip readers could see differently are refused outright. */
     @Test
     void BR02_ambiguousPartNamesRefused() throws Exception {
