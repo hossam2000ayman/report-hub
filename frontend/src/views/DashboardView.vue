@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, h, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import DatePicker from 'primevue/datepicker'
@@ -8,7 +8,6 @@ import MultiSelect from 'primevue/multiselect'
 import Select from 'primevue/select'
 import Skeleton from 'primevue/skeleton'
 import SeverityTag from '@/components/SeverityTag.vue'
-import KpiCharts from '@/components/dashboard/KpiCharts.vue'
 import { dashboardApi, type Dashboard } from '@/api/dashboard'
 import { companyApi, sitesAdminApi, type Site } from '@/api/sites'
 import { templatesApi, type TemplateSummary } from '@/api/templates'
@@ -25,6 +24,14 @@ import { addMonths, dateToMonth, monthIn, monthToDate } from '@/utils/months'
 import { formatValue } from '@/utils/numbers'
 
 /** Spec F5 §4, screen S-02: KPIs, alerts and missing uploads for one template, period and sites. */
+
+// H4 performance: ECharts is the biggest part of this page; loaded on its own, after the cards and
+// panels have rendered, so the numbers show first (largest contentful paint) and the charts follow.
+const KpiCharts = defineAsyncComponent({
+  loader: () => import('@/components/dashboard/KpiCharts.vue'),
+  loadingComponent: { render: () => h('div', { class: 'h-80', 'aria-hidden': 'true' }) },
+  delay: 0,
+})
 
 const { t, locale } = useI18n()
 const { messageFor } = useErrorMessage()

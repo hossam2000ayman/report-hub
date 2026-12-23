@@ -4,7 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
-import Password from 'primevue/password'
+import PasswordInput from '@/components/PasswordInput.vue'
 import Message from 'primevue/message'
 import LanguageSwitch from '@/components/LanguageSwitch.vue'
 import { useAuthStore } from '@/stores/auth'
@@ -109,12 +109,9 @@ async function submit(): Promise<void> {
         </div>
         <div class="flex flex-col gap-2">
           <label for="password">{{ t('auth.password') }}</label>
-          <Password
+          <PasswordInput
             v-model="password"
             input-id="password"
-            :feedback="false"
-            toggle-mask
-            fluid
             autocomplete="current-password"
             required
             data-test="password"

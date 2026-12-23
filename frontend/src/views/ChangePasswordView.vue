@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import Button from 'primevue/button'
-import Password from 'primevue/password'
+import PasswordInput from '@/components/PasswordInput.vue'
 import Message from 'primevue/message'
 import LanguageSwitch from '@/components/LanguageSwitch.vue'
 import { useAuthStore } from '@/stores/auth'
@@ -78,12 +78,9 @@ async function submit(): Promise<void> {
       <form class="flex flex-col gap-4" novalidate @submit.prevent="submit">
         <div class="flex flex-col gap-2">
           <label for="current">{{ t('password.current') }}</label>
-          <Password
+          <PasswordInput
             v-model="current"
             input-id="current"
-            :feedback="false"
-            toggle-mask
-            fluid
             autocomplete="current-password"
             :invalid="!!currentError"
           />
@@ -93,12 +90,9 @@ async function submit(): Promise<void> {
         </div>
         <div class="flex flex-col gap-2">
           <label for="new">{{ t('password.new') }}</label>
-          <Password
+          <PasswordInput
             v-model="next"
             input-id="new"
-            :feedback="false"
-            toggle-mask
-            fluid
             autocomplete="new-password"
             :invalid="!!newError"
           />
@@ -107,12 +101,9 @@ async function submit(): Promise<void> {
         </div>
         <div class="flex flex-col gap-2">
           <label for="repeat">{{ t('password.repeat') }}</label>
-          <Password
+          <PasswordInput
             v-model="repeat"
             input-id="repeat"
-            :feedback="false"
-            toggle-mask
-            fluid
             autocomplete="new-password"
             :invalid="!!repeatError"
           />
