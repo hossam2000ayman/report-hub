@@ -2,8 +2,13 @@ package dev.hossam.reporthub.identity.infra;
 
 import dev.hossam.reporthub.identity.domain.EmailAddress;
 import dev.hossam.reporthub.identity.domain.User;
+import dev.hossam.reporthub.identity.domain.UserPage;
 import dev.hossam.reporthub.identity.domain.UserRepository;
+import dev.hossam.reporthub.identity.domain.UserSort;
 import java.util.Optional;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Repository;
 
 /** Implements the domain port with JPA (ports and adapters). */
@@ -38,5 +43,25 @@ class UserRepositoryAdapter implements UserRepository {
     @Override
     public long count() {
         return jpa.count();
+    }
+
+    @Override
+    public UserPage findPage(int page, int size, UserSort sort) {
+        Sort.Direction direction = sort.ascending() ? Sort.Direction.ASC : Sort.Direction.DESC;
+        // The id tie-breaker keeps pages stable when several users share a name.
+        Sort order = Sort.by(direction, property(sort.field())).and(Sort.by("id"));
+        Page<UserEntity> result = jpa.findAll(PageRequest.of(page, size, order));
+        return new UserPage(
+                result.getContent().stream().map(UserEntity::toDomain).toList(),
+                result.getTotalElements());
+    }
+
+    /** Domain sort field → entity property (never a client string). */
+    private static String property(UserSort.Field field) {
+        return switch (field) {
+            case DISPLAY_NAME -> "displayName";
+            case EMAIL -> "email";
+            case CREATED_AT -> "createdAt";
+        };
     }
 }

@@ -16,6 +16,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 /**
@@ -90,6 +91,37 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         ProblemDetail problem =
                 Problems.of(ErrorCode.VALIDATION_FAILED, "Some fields are invalid.", errors);
         return new ResponseEntity<>(problem, headers, problem.getStatus());
+    }
+
+    /**
+     * Constraints on query parameters or path variables (e.g. {@code size} max 100): one {@code
+     * errors[]} entry per parameter, named as in the URL.
+     */
+    @Override
+    protected ResponseEntity<Object> handleHandlerMethodValidationException(
+            HandlerMethodValidationException ex,
+            HttpHeaders headers,
+            HttpStatusCode status,
+            WebRequest request) {
+        List<FieldProblem> errors =
+                ex.getParameterValidationResults().stream()
+                        .flatMap(result ->
+                                result.getResolvableErrors().stream()
+                                        .map(error ->
+                                                new FieldProblem(
+                                                        result.getMethodParameter()
+                                                                .getParameterName(),
+                                                        mostGeneralCode(error.getCodes()),
+                                                        error.getDefaultMessage())))
+                        .toList();
+        ProblemDetail problem =
+                Problems.of(ErrorCode.VALIDATION_FAILED, "Some parameters are invalid.", errors);
+        return new ResponseEntity<>(problem, headers, problem.getStatus());
+    }
+
+    /** Spring lists codes from specific ("Max.list.size") to general ("Max"); we want "Max". */
+    private static String mostGeneralCode(String[] codes) {
+        return codes == null || codes.length == 0 ? "Invalid" : codes[codes.length - 1];
     }
 
     /** Spring MVC's built-in errors get our type, title and code too. */
