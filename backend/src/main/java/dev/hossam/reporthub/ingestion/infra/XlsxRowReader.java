@@ -78,15 +78,40 @@ final class XlsxRowReader {
 
     /** Refuses files that are ZIPs but not a normal workbook: strict OOXML, .xlsm, .docx... */
     void checkWorkbook(Path file) throws UnreadableFileException {
-        OPCPackage pkg = open(file);
-        try {
-            requireWorkbook(pkg);
-        } finally {
-            pkg.revert();
+        try (ZipPrecheck.Checked checked = prepare(file)) {
+            // checked and a workbook: nothing more to do
         }
     }
 
+    /**
+     * The checked copy (security review H1) of a real workbook, to read as often as needed; the
+     * caller closes it (that deletes the copy).
+     */
+    ZipPrecheck.Checked prepare(Path file) throws UnreadableFileException {
+        ZipPrecheck.Checked checked = ZipPrecheck.check(file);
+        try {
+            OPCPackage pkg = open(checked.path());
+            try {
+                requireWorkbook(pkg);
+            } finally {
+                pkg.revert();
+            }
+            return checked;
+        } catch (UnreadableFileException | RuntimeException e) {
+            checked.close();
+            throw e;
+        }
+    }
+
+    /** POI only ever opens the checked copy (security review H1, {@link ZipPrecheck}). */
     void read(Path file, RowSink sink) throws UnreadableFileException {
+        try (ZipPrecheck.Checked checked = ZipPrecheck.check(file)) {
+            readChecked(checked.path(), sink);
+        }
+    }
+
+    /** Reads a copy made by {@link #prepare}. */
+    void readChecked(Path file, RowSink sink) throws UnreadableFileException {
         OPCPackage pkg = open(file);
         try {
             requireWorkbook(pkg);
@@ -133,7 +158,6 @@ final class XlsxRowReader {
     }
 
     private static OPCPackage open(Path file) throws UnreadableFileException {
-        ZipPrecheck.check(file); // before POI parses any part whole (security review H1)
         try {
             return OPCPackage.open(file.toFile(), PackageAccess.READ);
         } catch (org.apache.poi.openxml4j.exceptions.InvalidFormatException

@@ -165,6 +165,19 @@ public final class TestSpreadsheets {
 
     /** The workbook with {@code count} extra, tiny entries (a zip with very many parts). */
     public static byte[] withExtraEntries(byte[] xlsx, int count) {
+        return withEntries(xlsx, count, i -> "customXml/item" + i + ".xml", i -> "<a/>", null);
+    }
+
+    /**
+     * The workbook plus extra entries named and filled by the given functions, and an optional
+     * archive comment (e.g. bytes that look like a second end-of-central-directory record).
+     */
+    public static byte[] withEntries(
+            byte[] xlsx,
+            int count,
+            java.util.function.IntFunction<String> name,
+            java.util.function.IntFunction<String> content,
+            String comment) {
         try (var in = new java.util.zip.ZipInputStream(new java.io.ByteArrayInputStream(xlsx));
                 var bytes = new java.io.ByteArrayOutputStream();
                 var out = new java.util.zip.ZipOutputStream(bytes)) {
@@ -174,9 +187,12 @@ public final class TestSpreadsheets {
                 out.closeEntry();
             }
             for (int i = 0; i < count; i++) {
-                out.putNextEntry(new java.util.zip.ZipEntry("customXml/item" + i + ".xml"));
-                out.write("<a/>".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                out.putNextEntry(new java.util.zip.ZipEntry(name.apply(i)));
+                out.write(content.apply(i).getBytes(java.nio.charset.StandardCharsets.UTF_8));
                 out.closeEntry();
+            }
+            if (comment != null) {
+                out.setComment(comment);
             }
             out.finish();
             return bytes.toByteArray();

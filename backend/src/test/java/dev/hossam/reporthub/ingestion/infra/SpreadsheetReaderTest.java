@@ -294,6 +294,61 @@ class SpreadsheetReaderTest {
         assertThat(readAll(ok, "ok.xlsx")).hasSize(2);
     }
 
+    /** A big part under any name is capped: the rule isn't "known names only" (review H1). */
+    @Test
+    void BR02_bigPartUnderAnUnusualNameRefused() throws Exception {
+        byte[] plain = TestSpreadsheets.xlsx(List.of(List.of("Date"), List.of("2026-10-01")));
+        byte[] big =
+                TestSpreadsheets.withEntries(
+                        plain,
+                        1,
+                        i -> "xl/props-renamed.xml",
+                        i -> "<p>" + TestSpreadsheets.randomComment(2_000_000) + "</p>",
+                        null);
+
+        assertThat(refusal("renamed.xlsx", big)).isEqualTo(Reason.TOO_MUCH_DATA);
+    }
+
+    /** Many parts each just under the per-part cap hit the total budget. */
+    @Test
+    void BR02_manyPartsJustUnderTheCapHitTheTotal() throws Exception {
+        byte[] plain = TestSpreadsheets.xlsx(List.of(List.of("Date"), List.of("2026-10-01")));
+        String almostOneMb = TestSpreadsheets.randomComment(900_000);
+        byte[] many =
+                TestSpreadsheets.withEntries(
+                        plain, 6, i -> "xl/_rels/extra" + i + ".xml.rels", i -> almostOneMb, null);
+
+        assertThat(refusal("many-rels.xlsx", many)).isEqualTo(Reason.TOO_MUCH_DATA);
+    }
+
+    /** Names that two zip readers could see differently are refused outright. */
+    @Test
+    void BR02_ambiguousPartNamesRefused() throws Exception {
+        byte[] plain = TestSpreadsheets.xlsx(List.of(List.of("Date"), List.of("2026-10-01")));
+
+        for (String bad : List.of("xl\\worksheets\\sheet9.xml", "/xl/x.xml", "xl/../x.xml")) {
+            byte[] file = TestSpreadsheets.withEntries(plain, 1, i -> bad, i -> "<a/>", null);
+            assertThat(refusal("bad.xlsx", file)).as(bad).isEqualTo(Reason.DAMAGED);
+        }
+        byte[] twice =
+                TestSpreadsheets.withEntries(plain, 1, i -> "XL/WORKBOOK.XML", i -> "<a/>", null);
+        assertThat(refusal("twice.xlsx", twice)).isEqualTo(Reason.DAMAGED);
+    }
+
+    /**
+     * Bytes that look like a second end-of-central-directory record in the archive comment: POI
+     * only ever opens a clean copy of the entries we checked, so it reads the same workbook.
+     */
+    @Test
+    void BR02_fakeEndRecordInTheCommentChangesNothing() throws Exception {
+        byte[] plain = TestSpreadsheets.xlsx(List.of(List.of("Date"), List.of("2026-10-01")));
+        byte[] tricky =
+                TestSpreadsheets.withEntries(
+                        plain, 0, i -> "", i -> "", "PK\u0005\u0006\u0000\u0000\u0000\u0000");
+
+        assertThat(readAll(file("tricky.xlsx", tricky), "tricky.xlsx")).hasSize(2);
+    }
+
     @Test
     void BR02_tooManySharedTextsRefused() throws Exception {
         List<List<Object>> rows = new ArrayList<>();

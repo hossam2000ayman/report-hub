@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import dev.hossam.reporthub.datasets.domain.ColumnType;
 import dev.hossam.reporthub.datasets.domain.TemplateColumn;
 import dev.hossam.reporthub.ingestion.TestSpreadsheets;
+import dev.hossam.reporthub.ingestion.domain.SpreadsheetReader;
 import dev.hossam.reporthub.ingestion.domain.UploadReport;
 import dev.hossam.reporthub.ingestion.domain.UploadValidator;
 import java.lang.management.ManagementFactory;
@@ -51,8 +52,13 @@ class UploadMemoryTest {
 
         PoiSpreadsheetReader reader = new PoiSpreadsheetReader();
         long start = System.nanoTime();
-        UploadReport first = pass(reader, file);
-        UploadReport second = pass(reader, file);
+        UploadReport first;
+        UploadReport second;
+        // as UploadService does: detect and check once, then both passes (security review H1)
+        try (SpreadsheetReader.Prepared prepared = reader.prepare(file, "big.xlsx")) {
+            first = pass(prepared);
+            second = pass(prepared);
+        }
         Duration took = Duration.ofNanos(System.nanoTime() - start);
         long peak =
                 ManagementFactory.getMemoryPoolMXBeans().stream()
@@ -67,16 +73,13 @@ class UploadMemoryTest {
         assertThat(took).isLessThan(Duration.ofSeconds(10));
     }
 
-    private static UploadReport pass(PoiSpreadsheetReader reader, Path file) throws Exception {
+    private static UploadReport pass(SpreadsheetReader.Prepared prepared) throws Exception {
         UploadValidator validator =
                 new UploadValidator(columns(), YearMonth.of(2026, 10), UploadValidator.Format.XLSX);
-        reader.read(
-                file,
-                reader.detect(file, "big.xlsx"),
-                (rowNo, cells) -> {
-                    validator.accept(rowNo, cells);
-                    return !validator.stopped();
-                });
+        prepared.read((rowNo, cells) -> {
+            validator.accept(rowNo, cells);
+            return !validator.stopped();
+        });
         return validator.finish();
     }
 

@@ -128,10 +128,17 @@ public class UploadService {
             Path temp = Files.createTempFile("reporthub-upload-", ".tmp"); // owner-only on POSIX
             try {
                 file.copyTo(temp);
-                // 9. file type
-                Format format = reader.detect(temp, fileName);
-                RowSource rows = sink -> reader.read(temp, format, sink);
-                return checkAndStore(user, checked, fileName, file.size(), format, rows, deadline);
+                // 9. file type (and, for xlsx, one checked copy that both passes read)
+                try (SpreadsheetReader.Prepared prepared = reader.prepare(temp, fileName)) {
+                    return checkAndStore(
+                            user,
+                            checked,
+                            fileName,
+                            file.size(),
+                            prepared.format(),
+                            prepared::read,
+                            deadline);
+                }
             } finally {
                 Files.deleteIfExists(temp);
             }
