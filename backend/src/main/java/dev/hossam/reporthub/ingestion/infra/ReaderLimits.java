@@ -48,12 +48,22 @@ final class ReaderLimits {
      * Refuses an XML tag longer than {@link #MAX_XML_TAG_BYTES} characters. It reads the very
      * characters the parser reads (both see one strictly decoded UTF-8 stream, see {@code
      * XlsxRowReader}), so the two can't disagree about where a tag ends. A {@code >} inside a
-     * quoted attribute value doesn't end the tag (legal XML), so quotes are tracked. Comments and
-     * CDATA count as tags: Excel writes neither, so a long one is refused too.
+     * quoted attribute value doesn't end the tag (legal XML), so quotes are tracked in element
+     * tags. Excel never writes comments, CDATA or DTDs, and a parser buffers each of them whole, so
+     * any {@code <!} is refused outright; a processing instruction ({@code <?...?>}) ends only at
+     * {@code ?>}.
      */
     static final class XmlTagLimit extends FilterReader {
-        private boolean inTag;
+        private enum State {
+            TEXT,
+            OPENED, // just after '<'
+            ELEMENT,
+            INSTRUCTION
+        }
+
+        private State state = State.TEXT;
         private char quote; // 0, or the quote character an attribute value is open with
+        private boolean afterQuestionMark;
         private int tagChars;
 
         XmlTagLimit(Reader in) {
@@ -79,10 +89,11 @@ final class ReaderLimits {
         }
 
         private void see(char c) throws Exceeded {
-            if (!inTag) {
+            if (state == State.TEXT) {
                 if (c == '<') {
-                    inTag = true;
+                    state = State.OPENED;
                     quote = 0;
+                    afterQuestionMark = false;
                     tagChars = 0;
                 }
                 return;
@@ -90,6 +101,30 @@ final class ReaderLimits {
             if (++tagChars > MAX_XML_TAG_BYTES) {
                 throw new Exceeded(Reason.TOO_MUCH_DATA);
             }
+            switch (state) {
+                case OPENED -> {
+                    if (c == '!') {
+                        throw new Exceeded(Reason.DAMAGED); // comment, CDATA or DTD: not from Excel
+                    }
+                    if (c == '?') {
+                        state = State.INSTRUCTION;
+                    } else {
+                        state = State.ELEMENT;
+                        element(c);
+                    }
+                }
+                case ELEMENT -> element(c);
+                case INSTRUCTION -> {
+                    if (afterQuestionMark && c == '>') {
+                        state = State.TEXT;
+                    }
+                    afterQuestionMark = c == '?';
+                }
+                case TEXT -> throw new AssertionError("handled above");
+            }
+        }
+
+        private void element(char c) {
             if (quote != 0) {
                 if (c == quote) {
                     quote = 0;
@@ -97,7 +132,7 @@ final class ReaderLimits {
             } else if (c == '"' || c == '\'') {
                 quote = c;
             } else if (c == '>') {
-                inTag = false;
+                state = State.TEXT;
             }
         }
     }
