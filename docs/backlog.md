@@ -75,8 +75,8 @@
 
 | ID | Task | Est (h) | Actual | Status |
 |---|---|---:|---:|---|
-| F7.1 | Thresholds API; severity rule (BR-06, ABOVE/BELOW) in domain; recalculate stored severities on change (BR-12) | 4 | | ☐ |
-| F7.2 | Frontend: S-08 thresholds; alert badges + list after upload | 5 | | ☐ |
+| F7.1 | Thresholds API; severity rule (BR-06, ABOVE/BELOW) in domain; recalculate stored severities on change (BR-12) | 4 | | 🔍 in review: thresholds API, one-statement re-mark |
+| F7.2 | Frontend: S-08 thresholds; alert badges + list after upload | 5 | | 🔍 in review: S-08 + upload alert badges |
 
 ## F6 — PDF report (US-12 · NFR-03) — **risk #2** (de-risked by the Session 3B spike) · spec: `docs/specs/F6-pdf-report.md`
 

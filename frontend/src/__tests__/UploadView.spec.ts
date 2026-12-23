@@ -35,7 +35,17 @@ const CLIMATE = {
   nameAr: 'المناخ',
   locked: true,
   siteIds: [1, 2],
-  kpis: [],
+  kpis: [
+    {
+      id: 5,
+      code: 'avg_temp',
+      nameEn: 'Avg temperature',
+      nameAr: 'متوسط الحرارة',
+      aggregation: 'AVG',
+      columnKey: 'temperature_c',
+      unit: '°C',
+    },
+  ],
   columns: [
     { key: 'reading_date', headerEn: 'Date', headerAr: 'التاريخ', type: 'DATE', required: true },
     {
@@ -201,6 +211,34 @@ describe('UploadView (S-03)', () => {
     await flushPromises()
     expect(wrapper.find('[data-test="accepted"]').text()).toContain('Accepted: 31 rows, version 3.')
     expect(wrapper.find('[data-test="accepted"]').text()).toContain('replaced version 2')
+  })
+
+  it('US-14: the result lists the upload alerts with KPI name, unit and badge', async () => {
+    vi.spyOn(uploadsApi, 'send').mockResolvedValue({
+      upload: { ...ACTIVE, version: 3 },
+      replacedPrevious: false,
+      alerts: [
+        {
+          kpiId: 5,
+          kpiCode: 'avg_temp',
+          siteId: 1,
+          month: '2026-10',
+          value: 36.2,
+          severity: 'CRITICAL',
+        },
+      ],
+    } as never)
+    const wrapper = await mounted()
+    await pick(wrapper, 1)
+    await choose(wrapper, fileOf('oct.xlsx'))
+    await wrapper.find('[data-test="send"]').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.find('[data-test="alerts"] h2').text()).toBe('This upload breaks 1 thresholds:')
+    const alert = wrapper.find('[data-test="alert"]')
+    expect(alert.text()).toContain('Avg temperature')
+    expect(alert.text()).toContain('36.2 °C')
+    expect(alert.find('[data-test="severity"]').text()).toBe('Critical')
   })
 
   it('US-07: lists every error, translated, with the template min and max', async () => {
