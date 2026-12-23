@@ -85,6 +85,13 @@ final class ZipPrecheck {
     private static final String RELS_NS =
             "http://schemas.openxmlformats.org/package/2006/relationships";
 
+    /**
+     * Excel writes part names in plain ASCII. Anything else (percent escapes, non-ASCII, spaces,
+     * control characters) could be read two ways by two parsers, so it is refused.
+     */
+    private static final java.util.regex.Pattern PLAIN_NAME =
+            java.util.regex.Pattern.compile("[A-Za-z0-9._\\-/\\[\\]]+");
+
     /** A plain part path: no dot segments, no "//", escapes, queries, fragments or schemes. */
     private static final java.util.regex.Pattern PLAIN_TARGET =
             java.util.regex.Pattern.compile("[a-z0-9_\\-]+(/[a-z0-9_\\-]+)*\\.[a-z0-9]+");
@@ -155,7 +162,8 @@ final class ZipPrecheck {
                 throw new UnreadableFileException(Reason.TOO_MUCH_DATA);
             }
             String name = entry.getName();
-            if (name.contains("\\")
+            if (!PLAIN_NAME.matcher(name).matches()
+                    || name.contains("\\")
                     || name.startsWith("/")
                     || name.contains("..")
                     || name.indexOf('\0') >= 0
@@ -215,8 +223,14 @@ final class ZipPrecheck {
                     if (local.equals("Default") && extension != null) {
                         old = byExtension.put(extension.toLowerCase(Locale.ROOT), type);
                     } else if (local.equals("Override") && partName != null) {
-                        String part = partName.toLowerCase(Locale.ROOT);
-                        old = byPart.put(part.startsWith("/") ? part.substring(1) : part, type);
+                        // "/name" in plain ASCII only: one spelling for POI and for us
+                        if (!partName.startsWith("/")
+                                || partName.startsWith("//")
+                                || !PLAIN_NAME.matcher(partName).matches()) {
+                            throw new UnreadableFileException(Reason.DAMAGED);
+                        }
+                        String part = partName.substring(1).toLowerCase(Locale.ROOT);
+                        old = byPart.put(part, type);
                     } else {
                         throw new UnreadableFileException(Reason.DAMAGED);
                     }

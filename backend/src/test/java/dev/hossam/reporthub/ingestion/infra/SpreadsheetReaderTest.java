@@ -396,6 +396,25 @@ class SpreadsheetReaderTest {
         assertThat(refusal("external.xlsx", external)).isIn(Reason.DAMAGED, Reason.WRONG_TYPE);
     }
 
+    /** Names that could be spelled two ways (percent escapes, non-ASCII) are refused. */
+    @Test
+    void BR02_encodedOrNonAsciiNamesRefused() throws Exception {
+        byte[] plain = TestSpreadsheets.xlsx(List.of(List.of("Date"), List.of("2026-10-01")));
+        byte[] nonAscii =
+                TestSpreadsheets.withEntries(plain, 1, i -> "xl/\u00e9.xml", i -> "<a/>", null);
+        assertThat(refusal("nonascii.xlsx", nonAscii)).isEqualTo(Reason.DAMAGED);
+
+        byte[] escaped =
+                TestSpreadsheets.rewriteZip(
+                        plain,
+                        "[Content_Types].xml",
+                        t ->
+                                t.replace(
+                                        "</Types>",
+                                        "<Override PartName=\"/xl/%C3%A9.xml\" ContentType=\"image/png\"/></Types>"));
+        assertThat(refusal("escaped.xlsx", escaped)).isEqualTo(Reason.DAMAGED);
+    }
+
     /** A content-types entry in a foreign namespace can't mask a part (namespace confusion). */
     @Test
     void BR02_foreignNamespaceInContentTypesRefused() throws Exception {
