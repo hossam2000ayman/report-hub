@@ -95,3 +95,48 @@ jobs:
           tags: reporthub:ci
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  e2e:
+    name: E2E (Playwright, real image, demo data)
+    runs-on: ubuntu-latest
+    env:
+      # throwaway values for this job's own containers; not secrets of any real system
+      DB_PASSWORD: ci-e2e-db-password
+      DEMO_PASSWORD: ci-e2e-demo-password
+      APP_PROFILE: demo
+      DEMO_READINGS_PER_DAY: '4' # same report and dashboard, seeded in seconds
+    steps:
+      - uses: actions/checkout@v7
+      - name: Start the app image with the demo profile
+        run: docker compose -f infra/docker-compose.yml --profile app up --build --detach --wait postgres app
+      - name: Wait for the demo seed
+        run: |
+          for i in $(seq 1 120); do
+            if docker compose -f infra/docker-compose.yml logs app | grep -q "Demo seed done"; then exit 0; fi
+            sleep 2
+          done
+          docker compose -f infra/docker-compose.yml logs app | tail -50
+          exit 1
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: frontend/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - run: pnpm -C frontend install --frozen-lockfile
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1' # the runner's Google Chrome is used
+      - run: pnpm -C frontend e2e
+        env:
+          E2E_PASSWORD: ci-e2e-demo-password
+      - name: Playwright report and app log on failure
+        if: failure()
+        run: docker compose -f infra/docker-compose.yml logs app > frontend/playwright-report/app.log || true
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: e2e-report
+          path: frontend/playwright-report/
+

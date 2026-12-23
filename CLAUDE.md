@@ -71,6 +71,10 @@ pnpm -C frontend lint:api        # Redocly lint of the contract
 pnpm -C frontend gen:api         # regenerate frontend/src/api/schema.d.ts (commit it)
 # one deployable (T0.3): Vue built into the Boot jar, image runs next to Postgres
 docker compose -f infra/docker-compose.yml --profile app up --build   # http://localhost:8080
+# E2E (H2): the image with the demo profile on an empty database (or one seeded before), then Playwright
+# with the installed Google Chrome (no browser download); CI job "e2e" does the same
+APP_PROFILE=demo DEMO_PASSWORD=<10+ chars> docker compose -f infra/docker-compose.yml --profile app up --build
+E2E_PASSWORD=<same> pnpm -C frontend e2e
 ```
 On Windows, stopping `bootRun` or `pnpm dev` may leave the process running: free port 8080 / 5173 with
 `Get-NetTCPConnection -LocalPort <port>` → `Stop-Process -Id <pid>`.
