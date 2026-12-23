@@ -269,7 +269,10 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** Empty .xlsx with the template's headers (US-05) */
+        /**
+         * Empty .xlsx with the template's headers (US-05)
+         * @description One sheet; row 1 holds the headers in the chosen language (lang, default en) as plain text cells; Arabic sheets are right-to-left. TEXT columns are text-formatted (keep leading zeros), DATE columns yyyy-mm-dd. Any signed-in user.
+         */
         get: operations["downloadExcelTemplate"];
         put?: never;
         post?: never;
@@ -1292,7 +1295,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Excel file */
+            /** @description Excel file; Content-Disposition: attachment; filename="template-<id>-<slug>[-ar].xlsx" */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -1301,6 +1304,8 @@ export interface operations {
                     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
                 };
             };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
         };
     };

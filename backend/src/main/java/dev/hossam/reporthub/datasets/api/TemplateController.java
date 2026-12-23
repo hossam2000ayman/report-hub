@@ -1,8 +1,11 @@
 package dev.hossam.reporthub.datasets.api;
 
+import dev.hossam.reporthub.datasets.application.EmptyTemplateService;
+import dev.hossam.reporthub.datasets.application.EmptyTemplateService.TemplateFile;
 import dev.hossam.reporthub.datasets.application.TemplateAdminService;
 import dev.hossam.reporthub.datasets.application.TemplateAdminService.TemplateInput;
 import dev.hossam.reporthub.datasets.application.TemplateQueries;
+import dev.hossam.reporthub.datasets.domain.HeaderLanguage;
 import dev.hossam.reporthub.datasets.domain.KpiDefinition;
 import dev.hossam.reporthub.datasets.domain.Template;
 import dev.hossam.reporthub.datasets.domain.TemplateColumn;
@@ -11,10 +14,15 @@ import dev.hossam.reporthub.shared.security.Roles;
 import dev.hossam.reporthub.shared.security.SignedInUser;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.net.URI;
 import java.util.LinkedHashSet;
 import java.util.List;
+import org.springframework.http.CacheControl;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -24,6 +32,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -34,12 +43,21 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/templates")
 class TemplateController {
 
+    private static final MediaType XLSX =
+            MediaType.parseMediaType(
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+
     private final TemplateQueries queries;
     private final TemplateAdminService admin;
+    private final EmptyTemplateService emptyTemplates;
 
-    TemplateController(TemplateQueries queries, TemplateAdminService admin) {
+    TemplateController(
+            TemplateQueries queries,
+            TemplateAdminService admin,
+            EmptyTemplateService emptyTemplates) {
         this.queries = queries;
         this.admin = admin;
+        this.emptyTemplates = emptyTemplates;
     }
 
     @GetMapping
@@ -53,6 +71,30 @@ class TemplateController {
     TemplateResponse get(
             @AuthenticationPrincipal SignedInUser user, @PathVariable long templateId) {
         return TemplateResponse.from(queries.get(user, templateId));
+    }
+
+    /**
+     * The empty Excel file to fill in (US-05), headers in English or Arabic. Everyone signed in may
+     * download it (uploaders above all); it holds no data.
+     */
+    @GetMapping("/{templateId}/excel-template")
+    @PreAuthorize(Roles.ANY_SIGNED_IN)
+    ResponseEntity<byte[]> excelTemplate(
+            @PathVariable long templateId,
+            @RequestParam(defaultValue = "en") @Pattern(regexp = "en|ar") String lang) {
+        TemplateFile file =
+                emptyTemplates.download(
+                        templateId, lang.equals("ar") ? HeaderLanguage.AR : HeaderLanguage.EN);
+        return ResponseEntity.ok()
+                .contentType(XLSX)
+                .header(
+                        HttpHeaders.CONTENT_DISPOSITION,
+                        ContentDisposition.attachment()
+                                .filename(file.fileName())
+                                .build()
+                                .toString())
+                .cacheControl(CacheControl.noCache().cachePrivate())
+                .body(file.bytes());
     }
 
     @PostMapping

@@ -394,14 +394,17 @@ paths:
       tags: [templates]
       operationId: downloadExcelTemplate
       summary: Empty .xlsx with the template's headers (US-05)
+      description: One sheet; row 1 holds the headers in the chosen language (lang, default en) as plain text cells; Arabic sheets are right-to-left. TEXT columns are text-formatted (keep leading zeros), DATE columns yyyy-mm-dd. Any signed-in user.
       parameters:
         - $ref: '#/components/parameters/Lang'
       responses:
         '200':
-          description: Excel file
+          description: 'Excel file; Content-Disposition: attachment; filename="template-<id>-<slug>[-ar].xlsx"'
           content:
             application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
               schema: { type: string, format: binary }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
 
   # ---------------- thresholds (F7, US-13) ----------------

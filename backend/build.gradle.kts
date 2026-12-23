@@ -26,6 +26,7 @@ dependencies {
     implementation(libs.spring.boot.starter.session.jdbc) // sessions in PostgreSQL (ADR-003)
     implementation(libs.spring.modulith.starter.core)
     implementation(libs.flyway.database.postgresql)
+    implementation(libs.poi.ooxml) // Excel: empty templates (F3.2), streaming upload parsing (F4)
     runtimeOnly(libs.postgresql)
 
     testImplementation(libs.spring.boot.starter.test)
