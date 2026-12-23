@@ -26,7 +26,7 @@ class JdbcDashboardRepository implements DashboardRepository {
      * is a bit mask of the columns rolled away: 3 = both (per KPI), 1 = site (per month), 2 = month
      * (per site).
      */
-    private static final String TOTALS =
+    static final String TOTALS = // package-private: the performance test explains it
             """
             select kpi_id, period_month, site_id, grouping(period_month, site_id) as level,
                    sum(part_a) as sum_a, sum(part_b) as sum_b, min(part_a) as min_a, max(part_a) as max_a
@@ -38,7 +38,7 @@ class JdbcDashboardRepository implements DashboardRepository {
     /**
      * {@code count(*) over ()} is computed before {@code limit}: the total comes in the same query.
      */
-    private static final String ALERTS =
+    static final String ALERTS =
             """
             select kpi_id, site_id, period_month, value, severity, count(*) over () as total
             from kpi_value

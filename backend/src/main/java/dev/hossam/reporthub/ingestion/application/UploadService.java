@@ -41,10 +41,12 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Consumer;
 import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.modulith.NamedInterface;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -56,6 +58,7 @@ import org.springframework.transaction.support.TransactionTemplate;
  * short transaction.
  */
 @Service
+@NamedInterface("upload")
 public class UploadService {
 
     private static final Logger log = LoggerFactory.getLogger(UploadService.class);
@@ -144,6 +147,37 @@ public class UploadService {
                     new UnreadableFileException(UnreadableFileException.Reason.TOO_MUCH_DATA));
         } catch (IOException e) {
             throw new UncheckedIOException(e);
+        }
+    }
+
+    /**
+     * Spec F5 D-2 (demo seed, ADR-009): rows built in memory go through exactly the checks, lock,
+     * supersede, batch insert, KPIs and audit of a file upload; only reading a file is skipped. Not
+     * reachable over HTTP.
+     *
+     * @param rows header first, then the data rows; called twice (pass 1 and 2) and must give the
+     *     same rows both times
+     * @param approximateSize stored as the file size (1 B to 10 MB, V6)
+     */
+    public Accepted acceptRows(
+            SignedInUser user,
+            UploadForm form,
+            String fileName,
+            long approximateSize,
+            Consumer<RowSink> rows) {
+        Checked checked = check(user, form, true);
+        CheckDeadline deadline = CheckDeadline.in(checkTimeLimit);
+        try (UploadGate.Permit permit = gate.enter(user.id())) {
+            return checkAndStore(
+                    user,
+                    checked,
+                    UploadFileName.clean(fileName),
+                    approximateSize,
+                    Format.XLSX, // typed cells, like a workbook
+                    rows::accept,
+                    deadline);
+        } catch (UnreadableFileException e) {
+            throw unreadable(e);
         }
     }
 

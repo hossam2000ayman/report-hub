@@ -88,7 +88,8 @@ On Windows, stopping `bootRun` or `pnpm dev` may leave the process running: free
 ## Architecture rules
 
 - Modular monolith; one Spring Boot app also serves the built Vue SPA (same origin).
-- Modules: `identity`, `sites`, `datasets`, `ingestion`, `analytics`, `reporting`, `audit`, `shared`.
+- Modules: `identity`, `sites`, `datasets`, `ingestion`, `analytics`, `reporting`, `audit`, `shared`, and `demo`
+  (demo data/mode only, `local`/`demo` profiles, nothing depends on it; ADR-009).
   Modules talk only via `application` services or events, never via each other's repositories; verified by a Spring Modulith test.
 - Layers per module: `api` → `application` → `domain` ← `infra`. Business rules (validation, KPI math, severity) are pure functions in `domain` with unit tests.
 - Base package: `dev.hossam.reporthub`.
