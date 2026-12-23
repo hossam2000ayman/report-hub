@@ -385,17 +385,20 @@ class SpreadsheetReaderTest {
                 "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t><![CDATA[v]]></t></is></c></row>";
         assertThat(refusal("cdata.xlsx", TestSpreadsheets.withSheetData(plain, cdata)))
                 .isEqualTo(Reason.DAMAGED);
-        String instruction = "<?pi a > b " + "x".repeat(70_000) + "?>" + row;
-        assertThat(refusal("pi.xlsx", TestSpreadsheets.withSheetData(plain, instruction)))
-                .isEqualTo(Reason.TOO_MUCH_DATA);
-        // the XML declaration and a short instruction are fine
+        // processing instructions after the declaration: Excel writes none
+        assertThat(refusal("pi.xlsx", TestSpreadsheets.withSheetData(plain, "<?note a?>" + row)))
+                .isEqualTo(Reason.DAMAGED);
+        // "?>" inside a quoted declaration value doesn't end the declaration; it is capped anyway
+        String sneaky =
+                "<?xml version=\"1.0\" encoding=\"?>" + "x".repeat(70_000) + "\"?><worksheet/>";
         assertThat(
-                        readAll(
-                                file(
-                                        "pi-ok.xlsx",
-                                        TestSpreadsheets.withSheetData(
-                                                plain, "<?note a > b?>" + row)),
-                                "pi-ok.xlsx"))
+                        refusal(
+                                "decl.xlsx",
+                                TestSpreadsheets.withSheetBytes(
+                                        plain, sneaky.getBytes(StandardCharsets.UTF_8))))
+                .isEqualTo(Reason.DAMAGED);
+        // every normal part starts with a declaration: still fine
+        assertThat(readAll(file("ok.xlsx", TestSpreadsheets.withSheetData(plain, row)), "ok.xlsx"))
                 .containsKey(1);
     }
 
