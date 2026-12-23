@@ -41,7 +41,7 @@ dependencies {
 tasks.withType<Test> { useJUnitPlatform() }
 
 // The 10 MB upload test runs alone with a small heap (NFR-02, spec F4.2); the normal test task skips it.
-tasks.test { useJUnitPlatform { excludeTags("memory") } }
+tasks.test { useJUnitPlatform { excludeTags("memory", "performance") } }
 
 val memoryTest = tasks.register<Test>("memoryTest") {
     description = "NFR-02: a 10 MB, 50,000-row xlsx read and validated twice with a 384 MB heap."
@@ -53,7 +53,17 @@ val memoryTest = tasks.register<Test>("memoryTest") {
     shouldRunAfter(tasks.test)
 }
 
-tasks.check { dependsOn(memoryTest) }
+// NFR-01: the full demo seed (~936,000 rows through the real upload path), then the dashboard timed.
+val performanceTest = tasks.register<Test>("performanceTest") {
+    description = "NFR-01: dashboard on the full demo data answers in < 200 ms on the server."
+    group = "verification"
+    testClassesDirs = sourceSets.test.get().output.classesDirs
+    classpath = sourceSets.test.get().runtimeClasspath
+    useJUnitPlatform { includeTags("performance") }
+    shouldRunAfter(tasks.test, memoryTest)
+}
+
+tasks.check { dependsOn(memoryTest, performanceTest) }
 
 spotless {
     java {

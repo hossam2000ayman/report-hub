@@ -1,9 +1,11 @@
 package dev.hossam.reporthub.ingestion.domain;
 
 import java.util.List;
+import org.springframework.modulith.NamedInterface;
 
 /** Receives a file's rows one at a time, so no reader ever holds the whole file. */
 @FunctionalInterface
+@NamedInterface("rows")
 public interface RowSink {
 
     /**

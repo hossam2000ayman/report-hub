@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Objects;
 import java.util.Optional;
+import org.springframework.modulith.NamedInterface;
 
 /**
  * One cell as a file reader hands it over, before any template rule is applied. A reader never
@@ -11,6 +12,7 @@ import java.util.Optional;
  * of the sheet XML ({@link Numeric}); xlsx numbers with a date format become {@link ExcelDate}.
  * {@code null} in a row means "no cell here", which counts as empty.
  */
+@NamedInterface("rows")
 public sealed interface RawCell {
 
     static RawCell text(String text) {

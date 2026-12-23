@@ -58,6 +58,10 @@ reporthub:
   bootstrap:
     admin-email: ${ADMIN_EMAIL:}
     admin-initial-password: ${ADMIN_INITIAL_PASSWORD:}
+  # Demo seed (spec F5 §6, ADR-009): only the local and demo profiles have the seeder; it runs on an
+  # empty database and only with DEMO_PASSWORD set. Never in prod.
+  demo:
+    password: ${DEMO_PASSWORD:}
 
 management:
   endpoints:

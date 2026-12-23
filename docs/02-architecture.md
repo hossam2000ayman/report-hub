@@ -49,7 +49,7 @@ flowchart LR
     spa["Vue 3 SPA<br/>TypeScript, Pinia, ECharts, vue-i18n"]
   end
   subgraph host["One Docker container (Render) — ADR-002, ADR-007"]
-    app["Spring Boot app (Java 25)<br/>modules: identity, sites, datasets, ingestion,<br/>analytics, reporting, audit, shared<br/>also serves the built SPA"]
+    app["Spring Boot app (Java 25)<br/>modules: identity, sites, datasets, ingestion,<br/>analytics, reporting, audit, demo, shared<br/>also serves the built SPA"]
   end
   db[("PostgreSQL 17 (Neon)<br/>data, KPIs, alerts, audit,<br/>sessions (Spring Session JDBC)")]
   mail["Email provider (1.1)"]
@@ -98,6 +98,7 @@ backend/src/main/java/dev/hossam/reporthub/
   analytics/    KPI calculation, dashboard queries, alerts   (F5, F7)
   reporting/    PDF generation, scheduled reports (1.1)      (F6, F8)
   audit/        audit log                                    (BR-09)
+  demo/         demo seed + demo mode; local/demo profiles only, never prod (F5.2, H3, ADR-009)
   shared/       errors (problem+json), time, security utils, config
 ```
 
