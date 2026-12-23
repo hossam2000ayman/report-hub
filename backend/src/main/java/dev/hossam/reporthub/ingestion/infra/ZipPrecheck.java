@@ -34,7 +34,12 @@ import org.xml.sax.helpers.DefaultHandler;
  * into memory, found through {@code [Content_Types].xml} and the relationships, not by name. So:
  *
  * <ol>
- *   <li>every part is capped at {@link #MAX_PART_BYTES} (and all of them together at {@link
+ *   <li>the parts POI always parses whole are capped whatever type they declare: {@code
+ *       [Content_Types].xml}, every {@code .rels} (POI picks those by name) and every target of the
+ *       root relationships (the workbook, the document properties; an image thumbnail aside), found
+ *       by reading {@code _rels/.rels}; the {@code officeDocument} target must be declared as a
+ *       workbook, and a {@code .rels} part as relationships;
+ *   <li>every other part is capped at {@link #MAX_PART_BYTES} (and all of them together at {@link
  *       #MAX_SMALL_TOTAL}), <em>except</em> the parts whose declared content type is a worksheet,
  *       the shared texts or the styles, which our reader streams with its own caps, and images,
  *       which POI never parses; those are capped at {@link #MAX_STREAMED_PART} each;
@@ -74,6 +79,17 @@ final class ZipPrecheck {
     static final long MAX_TOTAL = 2 * MAX_STREAMED_PART;
 
     private static final String CONTENT_TYPES = "[content_types].xml";
+    private static final String ROOT_RELS = "_rels/.rels";
+    private static final String RELS_TYPE =
+            "application/vnd.openxmlformats-package.relationships+xml";
+    private static final String WORKBOOK_TYPE = XlsxRowReader.WORKBOOK_TYPE;
+    private static final String REL =
+            "http://schemas.openxmlformats.org/officeDocument/2006/relationships/";
+    private static final String OFFICE_DOCUMENT = REL + "officeDocument";
+    private static final String STRICT_OFFICE_DOCUMENT =
+            "http://purl.oclc.org/ooxml/officeDocument/relationships/officeDocument";
+    private static final String THUMBNAIL =
+            "http://schemas.openxmlformats.org/package/2006/relationships/metadata/thumbnail";
     private static final String SML =
             "application/vnd.openxmlformats-officedocument.spreadsheetml.";
     private static final Set<String> STREAMED =
@@ -108,8 +124,9 @@ final class ZipPrecheck {
         try (ZipFile zip = new ZipFile(file.toFile())) {
             List<ZipEntry> entries = entries(zip);
             Types types = contentTypes(zip, entries);
+            Set<String> wholeParts = rootTargets(zip, entries, types);
             copy = Files.createTempFile("reporthub-xlsx-", ".zip"); // owner-only on POSIX
-            copyChecked(zip, entries, types, copy);
+            copyChecked(zip, entries, types, wholeParts, copy);
             return new Checked(copy);
         } catch (UnreadableFileException e) {
             delete(copy);
@@ -158,11 +175,7 @@ final class ZipPrecheck {
 
     private static Types contentTypes(ZipFile zip, List<ZipEntry> entries)
             throws IOException, UnreadableFileException {
-        ZipEntry entry =
-                entries.stream()
-                        .filter(e -> e.getName().toLowerCase(Locale.ROOT).equals(CONTENT_TYPES))
-                        .findFirst()
-                        .orElse(null);
+        ZipEntry entry = find(entries, CONTENT_TYPES);
         if (entry == null) {
             throw new UnreadableFileException(Reason.DAMAGED);
         }
@@ -172,6 +185,30 @@ final class ZipPrecheck {
         }
         Map<String, String> byExtension = new HashMap<>();
         Map<String, String> byPart = new HashMap<>();
+        parse(
+                xml,
+                (local, a) -> {
+                    String type = a.getValue("ContentType");
+                    if (type == null) {
+                        return;
+                    }
+                    type = type.strip();
+                    if (local.equals("Default") && a.getValue("Extension") != null) {
+                        byExtension.put(a.getValue("Extension").toLowerCase(Locale.ROOT), type);
+                    } else if (local.equals("Override") && a.getValue("PartName") != null) {
+                        String part = a.getValue("PartName").toLowerCase(Locale.ROOT);
+                        byPart.put(part.startsWith("/") ? part.substring(1) : part, type);
+                    }
+                });
+        return new Types(byExtension, byPart);
+    }
+
+    private interface ElementHandler {
+        void start(String localName, Attributes attributes);
+    }
+
+    /** A small, capped part with a hardened SAX parser (no DTDs, no external entities). */
+    private static void parse(byte[] xml, ElementHandler handler) throws UnreadableFileException {
         try {
             SAXParserFactory factory = SAXParserFactory.newInstance();
             factory.setNamespaceAware(true);
@@ -184,33 +221,79 @@ final class ZipPrecheck {
                                 @Override
                                 public void startElement(
                                         String uri, String local, String q, Attributes a) {
-                                    String type = a.getValue("ContentType");
-                                    if (type == null) {
-                                        return;
-                                    }
-                                    type = type.strip();
-                                    if (local.equals("Default")
-                                            && a.getValue("Extension") != null) {
-                                        byExtension.put(
-                                                a.getValue("Extension").toLowerCase(Locale.ROOT),
-                                                type);
-                                    } else if (local.equals("Override")
-                                            && a.getValue("PartName") != null) {
-                                        String part =
-                                                a.getValue("PartName").toLowerCase(Locale.ROOT);
-                                        byPart.put(
-                                                part.startsWith("/") ? part.substring(1) : part,
-                                                type);
-                                    }
+                                    handler.start(local, a);
                                 }
                             });
-        } catch (SAXException | javax.xml.parsers.ParserConfigurationException e) {
+        } catch (SAXException | javax.xml.parsers.ParserConfigurationException | IOException e) {
             throw new UnreadableFileException(Reason.DAMAGED);
         }
-        return new Types(byExtension, byPart);
     }
 
-    private static void copyChecked(ZipFile zip, List<ZipEntry> entries, Types types, Path copy)
+    /**
+     * The targets of {@code _rels/.rels} (lower case, no leading "/"), which POI parses whole; the
+     * thumbnail image aside.
+     */
+    private static Set<String> rootTargets(ZipFile zip, List<ZipEntry> entries, Types types)
+            throws IOException, UnreadableFileException {
+        ZipEntry entry = find(entries, ROOT_RELS);
+        if (entry == null) {
+            throw new UnreadableFileException(Reason.DAMAGED);
+        }
+        byte[] xml;
+        try (InputStream in = zip.getInputStream(entry)) {
+            xml = readCapped(in, MAX_PART_BYTES);
+        }
+        Set<String> targets = new HashSet<>();
+        String[] workbook = {null};
+        boolean[] strict = {false};
+        parse(
+                xml,
+                (local, a) -> {
+                    if (!local.equals("Relationship") || a.getValue("Target") == null) {
+                        return;
+                    }
+                    if ("External".equals(a.getValue("TargetMode"))) {
+                        return; // not a part of this file
+                    }
+                    String target = a.getValue("Target").strip().toLowerCase(Locale.ROOT);
+                    target = target.startsWith("/") ? target.substring(1) : target;
+                    String type = a.getValue("Type") == null ? "" : a.getValue("Type").strip();
+                    if (type.equals(OFFICE_DOCUMENT)) {
+                        workbook[0] = target;
+                    }
+                    if (type.equals(STRICT_OFFICE_DOCUMENT)) {
+                        strict[0] = true;
+                    }
+                    if (!type.equals(THUMBNAIL)) {
+                        targets.add(target);
+                    }
+                });
+        if (strict[0]) {
+            throw new UnreadableFileException(Reason.STRICT_OOXML); // the hint users need
+        }
+        if (workbook[0] == null || !WORKBOOK_TYPE.equals(types.of(workbook[0]))) {
+            throw new UnreadableFileException(Reason.WRONG_TYPE); // not a normal workbook
+        }
+        return targets;
+    }
+
+    private static ZipEntry find(List<ZipEntry> entries, String lowerName) {
+        return entries.stream()
+                .filter(e -> e.getName().toLowerCase(Locale.ROOT).equals(lowerName))
+                .findFirst()
+                .orElse(null);
+    }
+
+    /** True for the parts POI parses whole, whatever content type they declare. */
+    private static boolean parsedWhole(String lowerName, Set<String> rootTargets) {
+        return lowerName.equals(CONTENT_TYPES)
+                || lowerName.endsWith(".rels")
+                || lowerName.contains("_rels/")
+                || rootTargets.contains(lowerName);
+    }
+
+    private static void copyChecked(
+            ZipFile zip, List<ZipEntry> entries, Types types, Set<String> wholeParts, Path copy)
             throws IOException, UnreadableFileException {
         long small = 0;
         long total = 0;
@@ -221,8 +304,15 @@ final class ZipPrecheck {
             // seconds on a 10 MB upload (NFR-02)
             out.setLevel(Deflater.NO_COMPRESSION);
             for (ZipEntry entry : entries) {
+                String name = entry.getName().toLowerCase(Locale.ROOT);
                 String type = types.of(entry.getName());
-                boolean streamed = STREAMED.contains(type) || type.startsWith("image/");
+                if (name.endsWith(".rels") && !RELS_TYPE.equals(type)) {
+                    throw new UnreadableFileException(Reason.DAMAGED);
+                }
+                // a declared type never lifts the cap off a part POI parses whole (review H1)
+                boolean streamed =
+                        !parsedWhole(name, wholeParts)
+                                && (STREAMED.contains(type) || type.startsWith("image/"));
                 long cap = streamed ? MAX_STREAMED_PART : MAX_PART_BYTES;
                 long packed = Math.max(1, entry.getCompressedSize());
                 out.putNextEntry(new ZipEntry(entry.getName()));

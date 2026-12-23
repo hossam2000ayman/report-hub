@@ -321,6 +321,55 @@ class SpreadsheetReaderTest {
         assertThat(refusal("many-rels.xlsx", many)).isEqualTo(Reason.TOO_MUCH_DATA);
     }
 
+    /** A declared content type can't lift the cap off a part POI parses whole (review H1). */
+    @Test
+    void BR02_bigRelsDeclaredAsAnImageRefused() throws Exception {
+        byte[] plain = TestSpreadsheets.xlsx(List.of(List.of("Date"), List.of("2026-10-01")));
+        byte[] declared =
+                TestSpreadsheets.rewriteZip(
+                        plain,
+                        "[Content_Types].xml",
+                        t ->
+                                t.replace(
+                                        "</Types>",
+                                        "<Override PartName=\"/xl/_rels/workbook.xml.rels\" ContentType=\"image/png\"/></Types>"));
+        byte[] big =
+                TestSpreadsheets.rewriteZip(
+                        declared,
+                        "xl/_rels/workbook.xml.rels",
+                        t ->
+                                t.replace(
+                                        "<Relationships",
+                                        TestSpreadsheets.randomComment(2_000_000)
+                                                + "<Relationships"));
+
+        assertThat(refusal("rels.xlsx", big)).isIn(Reason.TOO_MUCH_DATA, Reason.DAMAGED);
+    }
+
+    /** The workbook part is found through the root relationships and always capped. */
+    @Test
+    void BR02_bigWorkbookDeclaredAsASheetRefused() throws Exception {
+        byte[] plain = TestSpreadsheets.xlsx(List.of(List.of("Date"), List.of("2026-10-01")));
+        byte[] declared =
+                TestSpreadsheets.rewriteZip(
+                        plain,
+                        "[Content_Types].xml",
+                        t ->
+                                t.replace(
+                                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml",
+                                        "application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"));
+        byte[] big =
+                TestSpreadsheets.rewriteZip(
+                        declared,
+                        "xl/workbook.xml",
+                        t ->
+                                t.replace(
+                                        "<workbook",
+                                        TestSpreadsheets.randomComment(2_000_000) + "<workbook"));
+
+        assertThat(refusal("wb.xlsx", big)).isIn(Reason.TOO_MUCH_DATA, Reason.WRONG_TYPE);
+    }
+
     /** Names that two zip readers could see differently are refused outright. */
     @Test
     void BR02_ambiguousPartNamesRefused() throws Exception {
