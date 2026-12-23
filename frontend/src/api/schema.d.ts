@@ -81,7 +81,10 @@ export interface paths {
         };
         /** Company settings (any signed-in user) */
         get: operations["getCompany"];
-        /** Admin only */
+        /**
+         * Admin only
+         * @description Names trimmed (1-120). timezone must be an IANA region id such as Africa/Cairo; offsets are refused with field code UNKNOWN_TIME_ZONE (F2 D-7). Audited (COMPANY_UPDATED).
+         */
         put: operations["updateCompany"];
         post?: never;
         delete?: never;
@@ -97,9 +100,15 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Company logo image (404 if none uploaded) */
+        /**
+         * Company logo image (404 if none uploaded)
+         * @description Served with the content type checked at upload, Cache-Control no-cache and X-Content-Type-Options nosniff.
+         */
         get: operations["getCompanyLogo"];
-        /** Admin only; PNG or JPEG, max 1 MB */
+        /**
+         * Admin only; PNG or JPEG, max 1 MB
+         * @description The type comes from the file's first bytes, never its name or Content-Type (F2 D-4). Width and height at most 2000, read from the header. Any error keeps the old logo.
+         */
         put: operations["uploadCompanyLogo"];
         post?: never;
         delete?: never;
@@ -882,6 +891,7 @@ export interface operations {
                 };
             };
             400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
         };
     };
@@ -904,6 +914,7 @@ export interface operations {
                     "image/jpeg": string;
                 };
             };
+            401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
         };
     };
@@ -930,9 +941,27 @@ export interface operations {
                 };
                 content?: never;
             };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
-            413: components["responses"]["Problem"];
-            415: components["responses"]["Problem"];
+            /** @description FILE_TOO_LARGE (logo over 1 MB, or any request over 10 MB) */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description UNSUPPORTED_FILE_TYPE (not a readable PNG or JPEG) */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     listUsers: {

@@ -48,8 +48,8 @@ Never a stack trace. `errors[]` appears for validation problems only.
 | 409 | `TEMPLATE_LOCKED` | Column change on a template that has uploads (BR-11) |
 | 409 | `SITE_INACTIVE` | Upload for a deactivated site (BR-08) |
 | 409 | `SELF_CHANGE_NOT_ALLOWED` | Admin changes their own role or active flag, or resets their own password (no self-lockout) |
-| 413 | `FILE_TOO_LARGE` | File > 10 MB (BR-02) |
-| 415 | `UNSUPPORTED_FILE_TYPE` | Not `.xlsx`/`.csv` (BR-02) |
+| 413 | `FILE_TOO_LARGE` | File > 10 MB (BR-02), or company logo > 1 MB (F2) |
+| 415 | `UNSUPPORTED_FILE_TYPE` | Not `.xlsx`/`.csv` (BR-02); logo not a real PNG/JPEG by its bytes (F2) |
 | 422 | `UPLOAD_VALIDATION_FAILED` | Any row/header error; `errors[]` has every error (BR-02, BR-03, BR-10) |
 | 429 | `TOO_MANY_ATTEMPTS` | 5 failed sign-ins for the same email + IP in 15 min; `Retry-After` header in seconds (threat model) |
 | 500 | `INTERNAL_ERROR` | Unexpected; logged with the request ID |
@@ -58,6 +58,9 @@ Never a stack trace. `errors[]` appears for validation problems only.
 Bean Validation names (`NotBlank`, `Size`, …) for plain format problems, plus these business codes:
 `PUT /api/me/password` → `currentPassword`: `WRONG_PASSWORD` · `newPassword`: `TOO_SHORT` (< 10 characters),
 `TOO_LONG` (> 72 bytes in UTF-8), `SAME_AS_CURRENT`.
+Users: `email` `INVALID_EMAIL`, `siteIds` `UNKNOWN_OR_INACTIVE_SITE`, `sort` `UNKNOWN_SORT`. Sites: `code`
+`INVALID_CODE`, names `REQUIRED` / `TOO_LONG`. Company: `timezone` `UNKNOWN_TIME_ZONE`; logo `file` `IMAGE_TOO_LARGE`
+(over 2000 × 2000 pixels).
 
 ### Row error codes (inside `errors[]` of `UPLOAD_VALIDATION_FAILED`)
 `HEADER_MISSING` · `HEADER_UNKNOWN` · `REQUIRED` · `NOT_A_NUMBER` · `NOT_A_DATE` · `BELOW_MIN` · `ABOVE_MAX` ·

@@ -12,6 +12,12 @@ spring:
       ddl-auto: validate # Flyway owns the schema; Hibernate only checks it
   flyway:
     locations: classpath:db/migration
+  servlet:
+    multipart:
+      # F2 D-5: one limit for every upload (F4 needs 10 MB); smaller limits (logo 1 MB) are checked in
+      # code. A bigger request is refused with 413 FILE_TOO_LARGE before it reaches a controller.
+      max-file-size: 10MB
+      max-request-size: 11MB
   session:
     timeout: 8h # idle limit; the absolute 8 h from sign-in is enforced separately (D-4)
     jdbc:
