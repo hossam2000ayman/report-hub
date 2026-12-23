@@ -146,9 +146,11 @@ class DemoSeeder implements ApplicationRunner {
             return;
         }
         refuseSharedAdminPassword(properties);
-        // a demo seeded before the admin had its own secret: take the public password away
-        if (accounts.rotateIfStillPublic(ADMIN_EMAIL, properties.password(), adminPassword())) {
-            log.info("Demo admin no longer opens with the public demo password.");
+        // the admin's password always matches the configuration (security review H3): its own
+        // secret, or a random one; never the public password of an older seed
+        if (accounts.alignPassword(
+                ADMIN_EMAIL, properties.hasAdminPassword() ? properties.adminPassword() : null)) {
+            log.info("Demo admin password set from the configuration; its sessions end.");
         }
         Actor system = new Actor(0, Roles.ADMIN, Set.of());
         if (!siteQueries.visibleIds(system).isEmpty()) {

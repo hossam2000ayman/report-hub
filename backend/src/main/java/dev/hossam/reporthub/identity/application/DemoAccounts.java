@@ -46,23 +46,33 @@ public class DemoAccounts {
     }
 
     /**
-     * Security review (H3): a demo seeded before the admin had its own secret still opens with the
-     * public password. If {@code email} still matches {@code publicPassword}, its password becomes
-     * {@code newPassword} and its sessions end.
+     * Security review (H3): makes the account's password match the configuration, whatever it was
+     * before (e.g. a demo seeded when the admin still shared the public password). {@code wanted}
+     * null = a fresh random password nobody knows. Sessions end after commit when it changes.
      *
-     * @return true if the password was rotated
+     * @return true if the password was changed
      */
     @Transactional
-    public boolean rotateIfStillPublic(String email, String publicPassword, String newPassword) {
+    public boolean alignPassword(String email, String wanted) {
         var user = users.findByEmail(EmailAddress.of(email));
-        if (user.isEmpty() || !passwordEncoder.matches(publicPassword, user.get().passwordHash())) {
+        if (user.isEmpty()) {
             return false;
         }
-        users.save(user.get().withNewPassword(passwordEncoder.encode(newPassword)));
-        sessions.endAllExcept(user.get().id(), null);
+        if (wanted != null && passwordEncoder.matches(wanted, user.get().passwordHash())) {
+            return false;
+        }
+        String password = wanted != null ? wanted : randomPassword();
+        users.save(user.get().withNewPassword(passwordEncoder.encode(password)));
+        SessionEnding.afterCommit(sessions, user.get().id());
         audit.record(
                 null, "USER_PASSWORD_RESET", "USER", user.get().id(), Map.of("source", "demo"));
         return true;
+    }
+
+    private static String randomPassword() {
+        byte[] random = new byte[24];
+        new java.security.SecureRandom().nextBytes(random);
+        return java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(random);
     }
 
     /**

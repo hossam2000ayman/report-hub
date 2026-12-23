@@ -167,17 +167,30 @@ class DemoModeTests {
     }
 
     @Test
-    void NFR06_anAccountStillOnThePublicPasswordIsRotated() {
+    void NFR06_adminPasswordAlwaysMatchesTheConfiguration() {
         accounts.create("old-admin@demo.test", "Old", "ADMIN", java.util.Set.of(), PASSWORD);
 
-        boolean rotated =
-                accounts.rotateIfStillPublic("old-admin@demo.test", PASSWORD, "brand-new-secret-1");
-
-        assertThat(rotated).isTrue();
+        // an account still on the public password gets the configured secret
+        assertThat(accounts.alignPassword("old-admin@demo.test", "brand-new-secret-1")).isTrue();
         assertThat(new ApiClient(port).signIn("old-admin@demo.test", PASSWORD).status())
                 .isEqualTo(401);
-        assertThat(accounts.rotateIfStillPublic("old-admin@demo.test", PASSWORD, "x-second-try-1"))
-                .isFalse(); // nothing left to rotate
+        assertThat(new ApiClient(port).signIn("old-admin@demo.test", "brand-new-secret-1").status())
+                .isEqualTo(200);
+        assertThat(accounts.alignPassword("old-admin@demo.test", "brand-new-secret-1"))
+                .isFalse(); // already right: nothing changes, nobody is signed out
+        // no secret configured: a random password nobody knows
+        assertThat(accounts.alignPassword("old-admin@demo.test", null)).isTrue();
+        assertThat(new ApiClient(port).signIn("old-admin@demo.test", "brand-new-secret-1").status())
+                .isEqualTo(401);
+
+        jdbc.sql(
+                        "delete from spring_session_attributes where session_primary_id in"
+                                + " (select primary_id from spring_session where principal_name = ?)")
+                .param("old-admin@demo.test")
+                .update();
+        jdbc.sql("delete from spring_session where principal_name = ?")
+                .param("old-admin@demo.test")
+                .update();
         jdbc.sql(
                         "delete from audit_log where entity_id = (select id from app_user where email = ?)")
                 .param("old-admin@demo.test")

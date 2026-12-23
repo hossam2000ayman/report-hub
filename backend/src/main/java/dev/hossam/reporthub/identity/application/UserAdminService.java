@@ -25,8 +25,6 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * Admin manages users (US-01, US-16). Each use case is one transaction together with its audit
@@ -224,13 +222,7 @@ public class UserAdminService {
      * a new sign-in always reads the new access.
      */
     private void endSessionsAfterCommit(long userId) {
-        TransactionSynchronizationManager.registerSynchronization(
-                new TransactionSynchronization() {
-                    @Override
-                    public void afterCommit() {
-                        sessions.endAllExcept(userId, null);
-                    }
-                });
+        SessionEnding.afterCommit(sessions, userId);
     }
 
     private static FieldProblem passwordProblem(String code) {
