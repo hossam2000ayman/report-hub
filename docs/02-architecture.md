@@ -74,7 +74,7 @@ flowchart LR
 | Security | **Spring Security**, session-based login (HttpOnly, SameSite=Lax cookie), CSRF token, BCrypt; sessions stored in Postgres via **Spring Session JDBC** so they survive free-tier sleep and deploys (ADR-003) | Same-origin SPA → sessions are the simplest secure option; JWT comes in P3 | Security filter chain, method security `@PreAuthorize` |
 | API docs/contract | **OpenAPI 3.1** (`api/openapi.yaml`) + **springdoc** UI; TS client via **openapi-typescript** | Contract-first: frontend and backend agree before coding | Contract-first workflow |
 | Frontend | **Vue 3 + Vite + TypeScript**, Composition API, **Pinia**, **Vue Router** | Vue is your strongest frontend → you can focus on learning the SDLC loop | `<script setup>`, composables, Pinia stores |
-| UI kit | **PrimeVue** (DataTable, FileUpload, Calendar) + **Tailwind CSS 4** | Rich data tables and forms out of the box, RTL-capable | Theming, RTL layout |
+| UI kit | **PrimeVue 4.5** (MIT, pinned: ADR-008; DataTable, FileUpload, DatePicker) + **Tailwind CSS 4** + `tailwindcss-primeui` | Rich data tables and forms out of the box, RTL-capable | Theming, RTL layout |
 | Charts | **Apache ECharts** (`vue-echarts`) | Excellent time-series and bar charts, RTL support, free | Chart options, responsive charts |
 | i18n | **vue-i18n** (AR/EN), `dir="rtl"` switching | Arabic-first market | ICU messages, RTL CSS logical properties |
 | Testing | **JUnit 5, AssertJ, Mockito, Testcontainers (PostgreSQL)**, **Vitest + Vue Test Utils**, **Playwright** (2 smoke flows) | Real DB in tests; fast frontend unit tests; one end-to-end proof | TDD with Claude, Testcontainers |

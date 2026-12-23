@@ -1,53 +1,41 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
+import { flushPromises } from '@vue/test-utils'
 import HomeView from '@/views/HomeView.vue'
-import { i18n, setLocale } from '@/i18n'
+import { setLocale } from '@/i18n'
+import { useAuthStore } from '@/stores/auth'
+import { json, ME, mountWith, stubServer, testRouter } from './helpers'
 
-function mountHome() {
-  return mount(HomeView, { global: { plugins: [i18n] } })
+async function home(path = '/', health: () => Response = () => json(200, { status: 'UP' })) {
+  stubServer((_request, urlPath) => (urlPath === '/actuator/health' ? health() : json(200, ME)))
+  const router = testRouter()
+  await router.push(path)
+  const result = mountWith(HomeView, router)
+  await useAuthStore().refresh()
+  await flushPromises()
+  return result
 }
 
-describe('HomeView (T0 walking skeleton)', () => {
-  beforeEach(() => {
-    setLocale('en')
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => new Response(JSON.stringify({ status: 'UP' }))),
-    )
-  })
+describe('Home (signed in)', () => {
+  beforeEach(() => setLocale('en'))
+  afterEach(() => vi.unstubAllGlobals())
 
-  afterEach(() => {
-    vi.unstubAllGlobals()
-  })
+  it('T0_welcomesTheUserAndShowsBackendUp', async () => {
+    const { wrapper } = await home()
 
-  it('T0_showsTitleAndBackendUp', async () => {
-    const wrapper = mountHome()
-    await flushPromises()
-
-    expect(wrapper.text()).toContain('ReportHub')
+    expect(wrapper.text()).toContain('Welcome, Sara')
     expect(wrapper.get('[data-test="health"]').text()).toBe('Backend: UP')
   })
 
-  it('T0_switchingToArabicSetsRtl', async () => {
-    const wrapper = mountHome()
-    await flushPromises()
+  it('BR05_deniedPageShowsAMessage', async () => {
+    const { wrapper } = await home('/?denied=1')
 
-    await wrapper.get('button').trigger('click')
-
-    expect(document.documentElement.dir).toBe('rtl')
-    expect(document.documentElement.lang).toBe('ar')
-    expect(wrapper.get('[data-test="health"]').text()).toBe('الخادم: يعمل')
+    expect(wrapper.get('[data-test="denied"]').text()).toBe("You don't have access to this.")
   })
 
   it('T0_showsUnreachableWhenBackendIsDown', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => {
-        throw new TypeError('Failed to fetch')
-      }),
-    )
-    const wrapper = mountHome()
-    await flushPromises()
+    const { wrapper } = await home('/', () => {
+      throw new TypeError('Failed to fetch')
+    })
 
     expect(wrapper.get('[data-test="health"]').text()).toBe('Backend: unreachable')
   })
