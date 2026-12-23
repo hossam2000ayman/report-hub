@@ -2,6 +2,7 @@ package dev.hossam.reporthub.identity.api;
 
 import dev.hossam.reporthub.identity.application.SessionUser;
 import dev.hossam.reporthub.identity.domain.PasswordPolicy;
+import dev.hossam.reporthub.shared.security.Roles;
 import dev.hossam.reporthub.shared.security.SessionAttributes;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -9,6 +10,7 @@ import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -93,6 +95,7 @@ class AuthController {
     }
 
     @GetMapping("/me")
+    @PreAuthorize(Roles.ANY_SIGNED_IN)
     MeResponse me(@AuthenticationPrincipal SessionUser user) {
         return MeResponse.from(user);
     }

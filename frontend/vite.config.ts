@@ -16,7 +16,8 @@ export default defineConfig({
     // Dev only: forward API calls to Spring Boot so the browser sees one origin (same as prod, ADR-002).
     proxy: {
       '/api': 'http://localhost:8080',
-      '/actuator': 'http://localhost:8080',
+      // The local profile serves Actuator on its own port, bound to 127.0.0.1 (application.yml).
+      '/actuator': 'http://127.0.0.1:8081',
     },
   },
 })
