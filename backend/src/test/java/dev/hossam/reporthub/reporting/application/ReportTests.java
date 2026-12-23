@@ -182,7 +182,9 @@ class ReportTests {
     /** PDF text with Arabic presentation forms folded back to plain letters. */
     private static String text(byte[] pdf) throws Exception {
         try (PDDocument doc = Loader.loadPDF(pdf)) {
-            return Normalizer.normalize(new PDFTextStripper().getText(doc), Normalizer.Form.NFKC);
+            String text =
+                    new PDFTextStripper().getText(doc).replace("\u2066", "").replace("\u2069", "");
+            return Normalizer.normalize(text, Normalizer.Form.NFKC);
         }
     }
 
@@ -210,7 +212,10 @@ class ReportTests {
 
         String html = html("ar");
         assertThat(html).contains("dir=\"rtl\"").contains("lang=\"ar\"").contains("أكمي للمرافق");
-        assertThat(html).contains("<span dir=\"ltr\" class=\"ltr\">22.5 °C</span>"); // spike rule 1
+        assertThat(html)
+                .contains(
+                        "<span dir=\"ltr\" class=\"ltr\">\u206622.5 °C\u2069</span>"); // spike rule
+        // 1
     }
 
     @Test
@@ -228,6 +233,19 @@ class ReportTests {
         assertThat(text).contains("WH-02 · Obour").contains("30 °C or more");
         assertThat(text).contains("All sites (2)").contains("Acme Facilities");
         assertThat(text).contains("Page 1 of 1");
+    }
+
+    @Test
+    void US12_chartsPerKpiWithLimitsLegend() {
+        String html = html("ar");
+
+        // a trend and a site comparison for the one KPI, inline SVG with an integer size
+        assertThat(html.split("<svg", -1)).hasSize(3);
+        assertThat(html).contains("viewBox=\"0 0 320 190\"");
+        // the legend keeps each limit LTR inside the Arabic sentence (spike rule 1)
+        assertThat(html)
+                .contains("الخطوط المتقطعة:")
+                .contains("<span dir=\"ltr\" class=\"ltr\">\u206625 °C\u2069</span>");
     }
 
     @Test

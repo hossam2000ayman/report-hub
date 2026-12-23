@@ -12,6 +12,9 @@ poi = "6.0.1"
 commons-csv = "1.14.1"
 # PDF report (ADR-005, spec F6). Checked on Maven Central 2026-12-23. OpenHTMLtoPDF: LGPL-2.1+, used unmodified.
 openhtmltopdf = "1.4.0"
+# Charts in the PDF (F6.1b): JFreeChart LGPL-2.1+ draws on Batik's SVGGraphics2D (Apache-2.0); not JFreeSVG (GPL).
+jfreechart = "1.5.6"
+batik = "1.20" # the same version openhtmltopdf-svg-support brings
 
 [libraries]
 spring-modulith-bom = { module = "org.springframework.modulith:spring-modulith-bom", version.ref = "spring-modulith" }
@@ -31,6 +34,8 @@ commons-csv = { module = "org.apache.commons:commons-csv", version.ref = "common
 openhtmltopdf-pdfbox = { module = "io.github.openhtmltopdf:openhtmltopdf-pdfbox", version.ref = "openhtmltopdf" }
 openhtmltopdf-rtl = { module = "io.github.openhtmltopdf:openhtmltopdf-rtl-support", version.ref = "openhtmltopdf" }
 openhtmltopdf-svg = { module = "io.github.openhtmltopdf:openhtmltopdf-svg-support", version.ref = "openhtmltopdf" }
+jfreechart = { module = "org.jfree:jfreechart", version.ref = "jfreechart" }
+batik-svggen = { module = "org.apache.xmlgraphics:batik-svggen", version.ref = "batik" }
 thymeleaf = { module = "org.thymeleaf:thymeleaf" } # Boot's BOM; the engine alone (spec F6 D-3)
 
 spring-boot-starter-test = { module = "org.springframework.boot:spring-boot-starter-test" }

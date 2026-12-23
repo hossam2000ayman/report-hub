@@ -40,10 +40,13 @@
     .sev-WARNING { color: #8a5a00; font-weight: bold; }
     .sev-CRITICAL { color: #b42324; font-weight: bold; }
     .muted { color: #666666; }
-    .ltr { white-space: nowrap; } /* a number + unit, month or code never breaks */
+    .ltr { white-space: nowrap; } /* a number + unit, month or code never breaks (bidi: see fragments.html) */
     .charts { width: 100%; border-collapse: collapse; }
+    .charts tr { page-break-inside: avoid; } /* a chart is never cut by a page break */
     .charts td { width: 50%; vertical-align: top; padding: 0 1mm 4mm 1mm; }
     .chart-name { font-weight: bold; margin: 2mm 0 1mm 0; }
+    .chart-legend { font-size: 8pt; margin-bottom: 1mm; }
+    .charts svg { width: 85mm; height: 50mm; }
   </style>
 </head>
 <body>
@@ -106,6 +109,13 @@
       <tr th:each="ch : ${r.charts}">
         <td>
           <div class="chart-name" th:text="${ch.name + ' · ' + r.text['pdf.trend']}">Trend</div>
+          <div class="muted chart-legend" th:if="${ch.warningLimit != null}">
+            <span th:text="${r.text['pdf.dashedLines']}">Dashed lines:</span>
+            <span th:text="${r.text['pdf.warningWord']}">warning</span>
+            <span th:replace="~{reports/fragments :: ltr(${ch.warningLimit})}">25 °C</span><span th:text="${r.text['pdf.comma']}">,</span>
+            <span th:text="${r.text['pdf.criticalWord']}">critical</span>
+            <span th:replace="~{reports/fragments :: ltr(${ch.criticalLimit})}">30 °C</span>
+          </div>
           <div th:utext="${ch.trendSvg}"></div>
         </td>
         <td>
@@ -113,6 +123,7 @@
           <div th:utext="${ch.bySiteSvg}"></div>
         </td>
       </tr>
+
     </table>
   </div>
 
