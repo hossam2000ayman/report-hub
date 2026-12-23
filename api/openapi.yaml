@@ -31,6 +31,8 @@ tags:
     description: Arabic/English PDF reports (F6)
   - name: demo
     description: The public demo's sign-in banner (H3, NFR-06); only exists in the demo profiles
+  - name: diagnostics
+    description: Deployment checks for admins (D1); never logged
 
 security:
   - session: []
@@ -634,6 +636,28 @@ paths:
               schema: { $ref: '#/components/schemas/DemoInfo' }
         '404': { $ref: '#/components/responses/NotFound' }
 
+  # ---------------- diagnostics (D1) ----------------
+  /diagnostics/client-address:
+    get:
+      tags: [diagnostics]
+      operationId: getClientAddress
+      summary: The caller's own address as the server resolved it (login rate limit); admin only
+      description: >-
+        Used once per deployment to check which proxies sit in front of the app, so the trusted
+        proxy range (SERVER_TOMCAT_REMOTEIP_INTERNALPROXIES) can be set (threat model, spoofing).
+        Shows only the caller's own request; nothing is logged or stored.
+      responses:
+        '200':
+          description: The resolved address and the forwarding headers left after trusted proxies
+          headers:
+            Cache-Control:
+              schema: { type: string, example: no-store }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClientAddress' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
   # ---------------- reports (F6, US-12) ----------------
   /reports:
     post:
@@ -1136,6 +1160,26 @@ components:
           items: { type: integer, format: int64 }
 
     # ---- demo ----
+    ClientAddress:
+      type: object
+      required: [resolvedAddress]
+      properties:
+        resolvedAddress:
+          type: string
+          description: What the login rate limit uses as the client address
+          example: 203.0.113.7
+        forwardedFor:
+          type: [string, 'null']
+          description: X-Forwarded-For entries left of the resolved one (written by the client or untrusted hops)
+        trustedProxies:
+          type: [string, 'null']
+          description: Proxies the server trusted and skipped (X-Forwarded-By)
+        cfConnectingIp:
+          type: [string, 'null']
+          description: Cloudflare's CF-Connecting-IP header, if a Cloudflare edge sent one
+        trueClientIp:
+          type: [string, 'null']
+          description: The True-Client-IP header, if present
     DemoInfo:
       type: object
       required: [accounts, password, resetsAt, timezone]

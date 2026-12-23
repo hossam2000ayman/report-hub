@@ -390,6 +390,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/diagnostics/client-address": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The caller's own address as the server resolved it (login rate limit); admin only
+         * @description Used once per deployment to check which proxies sit in front of the app, so the trusted proxy range (SERVER_TOMCAT_REMOTEIP_INTERNALPROXIES) can be set (threat model, spoofing). Shows only the caller's own request; nothing is logged or stored.
+         */
+        get: operations["getClientAddress"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/reports": {
         parameters: {
             query?: never;
@@ -726,6 +746,21 @@ export interface components {
         MissingUploads: {
             month: components["schemas"]["Month"];
             siteIds: number[];
+        };
+        ClientAddress: {
+            /**
+             * @description What the login rate limit uses as the client address
+             * @example 203.0.113.7
+             */
+            resolvedAddress: string;
+            /** @description X-Forwarded-For entries left of the resolved one (written by the client or untrusted hops) */
+            forwardedFor?: string | null;
+            /** @description Proxies the server trusted and skipped (X-Forwarded-By) */
+            trustedProxies?: string | null;
+            /** @description Cloudflare's CF-Connecting-IP header, if a Cloudflare edge sent one */
+            cfConnectingIp?: string | null;
+            /** @description The True-Client-IP header, if present */
+            trueClientIp?: string | null;
         };
         DemoInfo: {
             accounts: {
@@ -1673,6 +1708,29 @@ export interface operations {
                 };
             };
             404: components["responses"]["NotFound"];
+        };
+    };
+    getClientAddress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The resolved address and the forwarding headers left after trusted proxies */
+            200: {
+                headers: {
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientAddress"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     generateReport: {

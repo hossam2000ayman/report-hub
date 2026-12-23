@@ -26,7 +26,8 @@ public final class AdminEndpoints {
                     "POST /api/templates",
                     "PUT /api/templates/{templateId}",
                     "PUT /api/thresholds/{kpiId}",
-                    "DELETE /api/thresholds/{kpiId}");
+                    "DELETE /api/thresholds/{kpiId}",
+                    "GET /api/diagnostics/client-address");
 
     private AdminEndpoints() {}
 

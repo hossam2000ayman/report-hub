@@ -29,6 +29,9 @@ spring:
     timeout: 8h # idle limit; the absolute 8 h from sign-in is enforced separately (D-4)
     jdbc:
       initialize-schema: never # Flyway V2 owns the spring_session tables
+      # D1 (ADR-007): the default runs every minute, which alone keeps Neon's free compute awake all
+      # month (100 CU-hours). Expired sessions are already refused when read; this only deletes rows.
+      cleanup-cron: "0 0 * * * *"
 
 server:
   # H4 performance: the SPA bundle was sent uncompressed (430 KB main chunk); gzip cuts text ~70 %.
@@ -76,6 +79,13 @@ management:
     web:
       exposure:
         include: health
+  endpoint:
+    health:
+      # D1 (ADR-007): Render's health check and UptimeRobot use /actuator/health/liveness, which never
+      # queries the database, so Neon can scale to zero. Readiness adds the database, for diagnosis.
+      group:
+        readiness:
+          include: readinessState, db
 
 ---
 # Local development: PostgreSQL from infra/docker-compose.yml, credentials from infra/.env (git-ignored)
