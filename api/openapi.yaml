@@ -336,6 +336,7 @@ paths:
       tags: [templates]
       operationId: createTemplate
       summary: Admin only
+      description: 400 lists every problem with its field path (e.g. columns[2].key). 409 DUPLICATE when either name is taken (any case). Audited (TEMPLATE_CREATED).
       requestBody:
         required: true
         content:
@@ -343,11 +344,12 @@ paths:
             schema: { $ref: '#/components/schemas/TemplateInput' }
       responses:
         '201':
-          description: Created
+          description: Created; Location header points at the new template
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Template' }
         '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/Conflict' }
   /templates/{templateId}:
@@ -363,11 +365,13 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Template' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
     put:
       tags: [templates]
       operationId: updateTemplate
       summary: Admin only; column changes refused once uploads exist (BR-11)
+      description: When locked, the set of columns and each column's key, type and unit can't change (409 TEMPLATE_LOCKED, errors[] with code LOCKED per field); headers, required, min/max, order, names, KPIs and sites can. KPI changes on a locked template recalculate stored KPI values. Audited (TEMPLATE_UPDATED).
       requestBody:
         required: true
         content:
@@ -785,7 +789,7 @@ components:
       type: object
       required: [key, headerEn, headerAr, type, required]
       properties:
-        id: { type: integer, format: int64, description: 'Omit for new columns' }
+        id: { type: integer, format: int64, description: 'Present = an existing column of this template; absent = new. Existing columns missing from an update are removed (not allowed once locked).' }
         key: { type: string, pattern: '^[a-z][a-z0-9_]{0,39}$', examples: [temperature_c] }
         headerEn: { type: string, maxLength: 80 }
         headerAr: { type: string, maxLength: 80 }
@@ -798,7 +802,7 @@ components:
       type: object
       required: [code, nameEn, nameAr, aggregation, columnKey]
       properties:
-        id: { type: integer, format: int64, description: 'Omit for new KPIs' }
+        id: { type: integer, format: int64, description: 'Present = an existing KPI of this template; absent = new. Existing KPIs missing from an update are removed.' }
         code: { type: string, pattern: '^[a-z][a-z0-9_]{0,39}$', examples: [avg_temp] }
         nameEn: { type: string, maxLength: 80 }
         nameAr: { type: string, maxLength: 80 }
@@ -809,12 +813,18 @@ components:
         unit: { type: string, maxLength: 20 }
     TemplateSummary:
       type: object
-      required: [id, nameEn, nameAr, locked]
+      required: [id, nameEn, nameAr, locked, siteIds, columnCount, kpiCount]
       properties:
         id: { type: integer, format: int64 }
         nameEn: { type: string }
         nameAr: { type: string }
         locked: { type: boolean, description: 'true once the template has uploads (BR-11)' }
+        siteIds:
+          type: array
+          description: Assigned sites; for non-admins only their own sites (BR-05, F3 D-5)
+          items: { type: integer, format: int64 }
+        columnCount: { type: integer }
+        kpiCount: { type: integer }
     TemplateInput:
       type: object
       required: [nameEn, nameAr, columns, kpis, siteIds]
@@ -836,17 +846,15 @@ components:
       allOf:
         - $ref: '#/components/schemas/TemplateSummary'
         - type: object
-          required: [columns, kpis, siteIds]
+          required: [columns, kpis]
           properties:
             columns:
               type: array
+              description: In their saved order
               items: { $ref: '#/components/schemas/TemplateColumn' }
             kpis:
               type: array
               items: { $ref: '#/components/schemas/KpiDefinition' }
-            siteIds:
-              type: array
-              items: { type: integer, format: int64 }
 
     # ---- thresholds ----
     ThresholdInput:
