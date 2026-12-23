@@ -172,9 +172,10 @@ Row size check for NFR-01: 13 sites × 24 months × 3,000 rows ≈ **936,000 `da
 | `V1__company_users_sites.sql` | `company_settings`, `app_user`, `site`, `user_site` | F1 |
 | `V2__spring_session.sql` | Spring Session JDBC tables | F1 |
 | `V3__audit_log.sql` | `audit_log` | F1 (first audited action: user changes, BR-09) |
-| `V4__dataset_templates.sql` | `dataset_template`, `template_column`, `template_site`, `kpi_definition`, `kpi_threshold` | F3 |
-| `V5__uploads_and_rows.sql` | `upload` + partial unique index, `data_row` | F4 |
-| `V6__kpi_values.sql` | `kpi_value` + indexes | F4 |
+| `V4__site_and_company_checks.sql` | DB checks on `site` (upper-case code, pattern, name/city lengths) and `company_settings` names (F2 D-2) | F2 |
+| `V5__dataset_templates.sql` | `dataset_template`, `template_column`, `template_site`, `kpi_definition`, `kpi_threshold` | F3 |
+| `V6__uploads_and_rows.sql` | `upload` + partial unique index, `data_row` | F4 |
+| `V7__kpi_values.sql` | `kpi_value` with roll-up parts (F5 D-1) + indexes | F4 |
 
 Version numbers follow the order files are **created**, because Flyway applies them in version order and
 refuses a lower version added after a higher one was applied. (T0 runs Flyway with no migrations yet.)

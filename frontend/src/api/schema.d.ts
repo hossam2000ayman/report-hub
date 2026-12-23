@@ -195,7 +195,10 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Admin only; set active=false to deactivate (BR-08) */
+        /**
+         * Admin only; set active=false to deactivate (BR-08)
+         * @description Changes are audited (SITE_UPDATED); sites are never deleted. 409 DUPLICATE when the code belongs to another site.
+         */
         put: operations["updateSite"];
         post?: never;
         delete?: never;
@@ -480,7 +483,10 @@ export interface components {
             active: boolean;
         };
         SiteInput: {
-            /** @example WH-03 */
+            /**
+             * @description Trimmed and upper-cased by the server before the pattern check (F2 D-1); unique
+             * @example WH-03
+             */
             code: string;
             nameEn: string;
             nameAr: string;
@@ -1085,7 +1091,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Created */
+            /** @description Created; Location header points at the new site */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -1095,6 +1101,7 @@ export interface operations {
                 };
             };
             400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             409: components["responses"]["Conflict"];
         };
@@ -1124,6 +1131,7 @@ export interface operations {
                 };
             };
             400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];

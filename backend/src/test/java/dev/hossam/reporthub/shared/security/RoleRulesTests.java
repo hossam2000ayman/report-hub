@@ -97,6 +97,32 @@ class RoleRulesTests {
         assertThat(unprotected).as("/api endpoints without @PreAuthorize").isEmpty();
     }
 
+    /**
+     * Admin-only endpoints are refused at the URL level too, before the body is read
+     * (AdminEndpoints). This keeps that list and the @PreAuthorize(ADMIN_ONLY) annotations equal.
+     */
+    @Test
+    void BR05_urlAdminRulesMatchTheAnnotations() {
+        Set<String> annotatedAdminOnly =
+                mappings.getHandlerMethods().entrySet().stream()
+                        .filter(e -> Roles.ADMIN_ONLY.equals(ruleOf(e.getValue())))
+                        .flatMap(e -> endpoints(e.getKey()).stream())
+                        .collect(java.util.stream.Collectors.toSet());
+
+        assertThat(annotatedAdminOnly).isEqualTo(AdminEndpoints.ALL);
+    }
+
+    private static String ruleOf(HandlerMethod handler) {
+        PreAuthorize rule =
+                AnnotatedElementUtils.findMergedAnnotation(handler.getMethod(), PreAuthorize.class);
+        if (rule == null) {
+            rule =
+                    AnnotatedElementUtils.findMergedAnnotation(
+                            handler.getBeanType(), PreAuthorize.class);
+        }
+        return rule == null ? null : rule.value();
+    }
+
     @ParameterizedTest(name = "{0} {1} {2} → {3}")
     @CsvSource({
         // who,      method, path,                 status
@@ -113,6 +139,16 @@ class RoleRulesTests {
         "VIEWER,    GET,    /api/sites,           200",
         "UPLOADER,  GET,    /api/sites,           200",
         "ADMIN,     GET,    /api/sites,           200",
+        "VIEWER,    POST,   /api/users,           403",
+        "UPLOADER,  PUT,    /api/users/1,         403",
+        "VIEWER,    POST,   /api/users/1/reset-password, 403",
+        // 400 = allowed in (the empty body is then refused by validation)
+        "anonymous, POST,   /api/sites,           401",
+        "VIEWER,    POST,   /api/sites,           403",
+        "UPLOADER,  POST,   /api/sites,           403",
+        "ADMIN,     POST,   /api/sites,           400",
+        "VIEWER,    PUT,    /api/sites/1,         403",
+        "UPLOADER,  PUT,    /api/sites/1,         403",
         "anonymous, PUT,    /api/me/password,     401",
         "VIEWER,    PUT,    /api/me/password,     400",
         "UPLOADER,  PUT,    /api/me/password,     400",
@@ -121,7 +157,12 @@ class RoleRulesTests {
     void BR05_roleMatrix(String who, String method, String path, int status) {
         ApiClient api = clientFor(who);
 
-        var response = method.equals("PUT") ? api.put(path, "{}") : api.get(path);
+        var response =
+                switch (method) {
+                    case "PUT" -> api.put(path, "{}");
+                    case "POST" -> api.post(path, "{}");
+                    default -> api.get(path);
+                };
 
         assertThat(response.status()).isEqualTo(status);
         if (status == 403) {

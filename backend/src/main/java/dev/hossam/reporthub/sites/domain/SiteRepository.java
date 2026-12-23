@@ -2,6 +2,7 @@ package dev.hossam.reporthub.sites.domain;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 /** Storage for sites (a "port"); {@code infra.JdbcSiteRepository} implements it. */
@@ -15,4 +16,19 @@ public interface SiteRepository {
 
     /** Which of the given ids are existing, active sites. */
     Set<Long> activeIdsAmong(Collection<Long> ids);
+
+    Optional<Site> findById(long id);
+
+    /** True if another site (not {@code exceptId}; null = none) already has this code. */
+    boolean codeTaken(SiteCode code, Long exceptId);
+
+    /**
+     * @throws org.springframework.dao.DataIntegrityViolationException if the code is taken
+     */
+    Site insert(SiteDraft draft);
+
+    /**
+     * @throws org.springframework.dao.DataIntegrityViolationException if the code is taken
+     */
+    Site update(long id, SiteDraft draft);
 }
