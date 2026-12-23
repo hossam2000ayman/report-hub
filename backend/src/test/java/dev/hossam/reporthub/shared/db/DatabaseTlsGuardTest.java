@@ -2,6 +2,7 @@ package dev.hossam.reporthub.shared.db;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -23,6 +24,14 @@ class DatabaseTlsGuardTest {
                 "jdbc:postgresql://ep-x.neon.tech:5432/db?sslmode=verify-ca",
                 "jdbc:postgresql://ep-x.neon.tech/db?sslmode=prefer&channelBinding=require",
                 "jdbc:postgresql://db.example.com/db?sslmode=VERIFY-FULL-not",
+                // the driver reads only lowercase "sslmode": this one falls back to "prefer"
+                "jdbc:postgresql://ep-x.neon.tech/db?SSLMODE=verify-full",
+                "jdbc:postgresql://ep-x.neon.tech/db?sslmode=verify-full"
+                        + "&sslfactory=org.postgresql.ssl.NonValidatingFactory",
+                "jdbc:postgresql://ep-x.neon.tech/db?sslmode=verify-full&sslfactory=com.evil.Trust",
+                "jdbc:postgresql://ep-x.neon.tech/db?sslmode=verify-full"
+                        + "&sslhostnameverifier=com.evil.AnyHost",
+                "jdbc:postgresql://localhost,ep-x.neon.tech/db",
                 "jdbc:postgresql://10.0.0.5/db",
             })
     void D1_remoteDatabaseWithoutCertificateCheckIsRefused(String url) {
@@ -35,7 +44,8 @@ class DatabaseTlsGuardTest {
                 "jdbc:postgresql://ep-x.neon.tech/reporthub?sslmode=verify-full",
                 "jdbc:postgresql://ep-x.neon.tech:5432/reporthub?sslmode=verify-full"
                         + "&sslfactory=org.postgresql.ssl.DefaultJavaSSLFactory",
-                "jdbc:postgresql://ep-x.neon.tech/db?sslfactory=x&SSLMODE=verify-full",
+                "jdbc:postgresql://ep-x.neon.tech/db?sslmode=verify-full"
+                        + "&sslfactory=org.postgresql.ssl.LibPQFactory",
             })
     void D1_remoteDatabaseWithFullVerificationIsAccepted(String url) {
         assertThat(DatabaseTlsGuard.problem(url)).isEmpty();
@@ -95,5 +105,24 @@ class DatabaseTlsGuardTest {
                 .withUserConfiguration(DatabaseTlsGuard.class)
                 .withPropertyValues("spring.profiles.active=local", NEON_AS_PASTED)
                 .run(context -> assertThat(context).hasNotFailed());
+    }
+
+    /**
+     * Hikari hands its data-source-properties to the driver as defaults; the URL wins over them.
+     */
+    @Test
+    void D1_dataSourcePropertiesAreCheckedTheWayTheDriverUsesThem() {
+        String neon = "jdbc:postgresql://ep-x.neon.tech/db";
+
+        assertThat(DatabaseTlsGuard.problem(neon, Map.of("sslmode", "verify-full"))).isEmpty();
+        assertThat(
+                        DatabaseTlsGuard.problem(
+                                neon + "?sslmode=require", Map.of("sslmode", "verify-full")))
+                .isPresent();
+        assertThat(
+                        DatabaseTlsGuard.problem(
+                                neon + "?sslmode=verify-full",
+                                Map.of("sslfactory", "org.postgresql.ssl.NonValidatingFactory")))
+                .isPresent();
     }
 }
