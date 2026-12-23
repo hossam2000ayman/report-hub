@@ -31,7 +31,7 @@ a bean that exists only in the `local` and `demo` profiles. The seeder refuses t
 A module that only *uses* others and that nobody uses is easy to remove: the dependency arrows all point away from it.
 
 ## Update 2026-12-23 (H3): demo mode
-`DemoInfoController` (public `GET /api/demo`, local + demo profiles: the sign-in banner), `DemoGuardFilter` and the
-nightly `DemoReset` (demo profile only). The public password opens the uploader and viewer only; the admin has a
+`DemoInfoController` (public `GET /api/demo`, local + demo profiles: the sign-in banner), `DemoAccountPolicy` (an
+implementation of identity's `AccountPolicy` port) and the nightly `DemoReset` (demo profile only). The public password opens the uploader and viewer only; the admin has a
 separate secret, so publishing the demo never hands out ADMIN.
 

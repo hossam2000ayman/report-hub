@@ -30,16 +30,39 @@ public class DemoAccounts {
     private final PasswordEncoder passwordEncoder;
     private final AuditService audit;
     private final Clock clock;
+    private final UserSessions sessions;
 
     public DemoAccounts(
             UserRepository users,
             PasswordEncoder passwordEncoder,
             AuditService audit,
-            Clock clock) {
+            Clock clock,
+            UserSessions sessions) {
         this.users = users;
         this.passwordEncoder = passwordEncoder;
         this.audit = audit;
         this.clock = clock;
+        this.sessions = sessions;
+    }
+
+    /**
+     * Security review (H3): a demo seeded before the admin had its own secret still opens with the
+     * public password. If {@code email} still matches {@code publicPassword}, its password becomes
+     * {@code newPassword} and its sessions end.
+     *
+     * @return true if the password was rotated
+     */
+    @Transactional
+    public boolean rotateIfStillPublic(String email, String publicPassword, String newPassword) {
+        var user = users.findByEmail(EmailAddress.of(email));
+        if (user.isEmpty() || !passwordEncoder.matches(publicPassword, user.get().passwordHash())) {
+            return false;
+        }
+        users.save(user.get().withNewPassword(passwordEncoder.encode(newPassword)));
+        sessions.endAllExcept(user.get().id(), null);
+        audit.record(
+                null, "USER_PASSWORD_RESET", "USER", user.get().id(), Map.of("source", "demo"));
+        return true;
     }
 
     /**

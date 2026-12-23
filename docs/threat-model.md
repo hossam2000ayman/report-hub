@@ -42,8 +42,11 @@
 - The public password (`DEMO_PASSWORD`, shown on the sign-in page) opens only the demo **uploader** and **viewer**.
   The demo admin has its own secret (`DEMO_ADMIN_PASSWORD`, never shown; empty = a random password nobody knows),
   so visitors of the public demo are never admins (security review H3).
-- `DemoGuardFilter` (demo profile only): no password change or reset, no user edits, no new admins
-  (403 `DEMO_RESTRICTED`).
+- `DemoAccountPolicy` (demo profile only), asked by the identity services with the bound values: no password change
+  or reset, no user edits, no new admins (403 `DEMO_RESTRICTED`). It replaced a URL/body filter that the security
+  review showed could be skipped by another spelling of the path or the JSON (H3).
+- An admin still on the public password (a demo seeded before H3) is rotated at start-up and signed out; start-up
+  refuses `DEMO_ADMIN_PASSWORD == DEMO_PASSWORD`. Rotate `DEMO_PASSWORD` when this is deployed.
 - `DemoReset` (demo profile only, never local or prod): every night at 03:00 Cairo, all data is wiped and re-seeded;
   sessions go too, so everyone is signed out. Audited as `DEMO_RESET`.
 - No real emails: the app has no mail library or mail code at all in 1.0.

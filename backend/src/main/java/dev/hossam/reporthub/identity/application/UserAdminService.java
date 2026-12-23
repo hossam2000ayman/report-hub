@@ -42,6 +42,7 @@ public class UserAdminService {
     private final SiteQueries siteQueries;
     private final AuditService audit;
     private final Clock clock;
+    private final List<AccountPolicy> policies;
 
     public UserAdminService(
             UserRepository users,
@@ -49,13 +50,15 @@ public class UserAdminService {
             UserSessions sessions,
             SiteQueries siteQueries,
             AuditService audit,
-            Clock clock) {
+            Clock clock,
+            List<AccountPolicy> policies) {
         this.users = users;
         this.passwordEncoder = passwordEncoder;
         this.sessions = sessions;
         this.siteQueries = siteQueries;
         this.audit = audit;
         this.clock = clock;
+        this.policies = List.copyOf(policies); // none outside the demo
     }
 
     /** What an admin sends to create a user (contract {@code UserCreate}). */
@@ -89,6 +92,9 @@ public class UserAdminService {
 
     @Transactional
     public User create(long actorId, NewUser request) {
+        if (request.role() != null) {
+            policies.forEach(p -> p.beforeUserCreate(actorId, request.role().name()));
+        }
         List<FieldProblem> problems = new ArrayList<>();
         Optional<EmailAddress> email = parseEmail(request.email(), problems);
         PasswordPolicy.check(request.temporaryPassword())
@@ -127,6 +133,7 @@ public class UserAdminService {
 
     @Transactional
     public User update(long actorId, long userId, UserAccess request) {
+        policies.forEach(p -> p.beforeUserUpdate(actorId, userId));
         User current = findUser(userId);
         if (actorId == userId && (request.role() != current.role() || !request.active())) {
             throw new ApiException(
@@ -165,6 +172,7 @@ public class UserAdminService {
 
     @Transactional
     public void resetPassword(long actorId, long userId, String temporaryPassword) {
+        policies.forEach(p -> p.beforePasswordReset(actorId, userId));
         User current = findUser(userId);
         if (actorId == userId) {
             throw new ApiException(

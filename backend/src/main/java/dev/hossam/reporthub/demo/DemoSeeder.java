@@ -119,6 +119,15 @@ class DemoSeeder implements ApplicationRunner {
         return company.zone();
     }
 
+    /** The admin secret must not be the public password (security review H3). */
+    static void refuseSharedAdminPassword(DemoProperties properties) {
+        if (properties.hasAdminPassword()
+                && properties.adminPassword().equals(properties.password())) {
+            throw new IllegalStateException(
+                    "DEMO_ADMIN_PASSWORD must differ from DEMO_PASSWORD: the latter is public.");
+        }
+    }
+
     static void refuseProd(Environment environment) {
         if (environment.acceptsProfiles(Profiles.of("prod"))) {
             throw new IllegalStateException(
@@ -135,6 +144,11 @@ class DemoSeeder implements ApplicationRunner {
         if (!properties.hasPassword()) {
             log.warn("Demo seed skipped: set DEMO_PASSWORD (10+ characters) to create demo data.");
             return;
+        }
+        refuseSharedAdminPassword(properties);
+        // a demo seeded before the admin had its own secret: take the public password away
+        if (accounts.rotateIfStillPublic(ADMIN_EMAIL, properties.password(), adminPassword())) {
+            log.info("Demo admin no longer opens with the public demo password.");
         }
         Actor system = new Actor(0, Roles.ADMIN, Set.of());
         if (!siteQueries.visibleIds(system).isEmpty()) {
