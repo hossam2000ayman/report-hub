@@ -2,7 +2,8 @@
 
 Upload monthly Excel/CSV files per site → validated data → live KPI dashboard → Arabic/English PDF reports.
 
-> 🚧 Portfolio project in progress, built with an AI-native SDLC (Claude Code). Live demo: _coming soon_.
+> 🚧 Portfolio project in progress, built with an AI-native SDLC (Claude Code). Live demo: _coming soon_ (deploy steps: [docs/runbook.md](docs/runbook.md); the first load after a quiet
+> spell can take up to a minute on the free hosting).
 
 ## Docs
 | Document | What it answers |

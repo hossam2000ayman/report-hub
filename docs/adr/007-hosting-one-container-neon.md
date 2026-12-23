@@ -25,3 +25,21 @@ UptimeRobot pings to reduce sleep; a "waking up" screen; the README explains the
 
 ## Learning notes (tutor mode)
 Free hosting shapes the architecture: small memory is the reason for streaming parsing and one container.
+
+## Update 2026-12-24 (D1): what the free tiers changed
+Checked before the first deploy (Render free: 0.1 CPU, 512 MB, sleeps after 15 min, 750 h a month; Neon free:
+100 CU-hours a month, scale to zero after 5 min idle, can't be turned off).
+
+- **Neon's quota is the tight one.** At 0.25 CU the database can be awake ~400 h a month, not 744. Anything
+  that queries it every few minutes keeps it awake all month, so:
+  - Render's health check and UptimeRobot use **`/actuator/health/liveness`**, which never touches the
+    database (replaces `/actuator/health` above). Readiness includes the database, for diagnosis only.
+  - Spring Session's expired-session cleanup runs **hourly**, not every minute (Spring Boot's default).
+  - Both are guarded by `HealthProbeTests`.
+- **No "waking up" screen:** UptimeRobot keeps the one free service awake (744 h fits in 750 h), and while
+  Render starts a sleeping service our code isn't running yet, so it couldn't show one anyway.
+- **Smaller demo seed:** 24 readings a day (~48 MB) instead of 96 (~160 MB): ~70 s on Render's CPU.
+- **Serial GC** (`-XX:+UseSerialGC`) for one small CPU and a 384 MB heap.
+- **Deploys only after CI passes** (`autoDeployTrigger: checksPass` in `render.yaml`); secrets only in Render.
+- Measured with the same limits locally (512 MB, 0.1 CPU): up in ~2.5 min, peak ~350 MB, E2E 6/6.
+- Operations: `docs/runbook.md`.

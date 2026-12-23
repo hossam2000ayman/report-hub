@@ -48,6 +48,10 @@
 - At every start-up the demo admin's password is made to match the configuration (`DEMO_ADMIN_PASSWORD`, or a fresh
   random one) and, if it changed, its sessions end after commit; start-up refuses `DEMO_ADMIN_PASSWORD == DEMO_PASSWORD`.
   Rotate `DEMO_PASSWORD` when this is first deployed.
+- **Deployment (D1):** secrets (`DATABASE_*`, `DEMO_PASSWORD`, `DEMO_ADMIN_PASSWORD`) exist only in Render's
+  environment, never in git (`render.yaml` marks them `sync: false`); the app reaches Neon over TLS
+  (`sslmode=require`); deploys happen only after CI passes. The public health URL (liveness) reveals only
+  `UP`. Steps and rotation: `docs/runbook.md`.
 - `DemoReset` (demo profile only, never local or prod): every night at 03:00 Cairo, all data is wiped and re-seeded;
   sessions go too, so everyone is signed out. Audited as `DEMO_RESET`.
 - No real emails: the app has no mail library or mail code at all in 1.0.
