@@ -312,7 +312,8 @@ export interface paths {
         /** Admin only; recalculates severity for all stored months (BR-12) */
         put: operations["setThreshold"];
         post?: never;
-        delete?: never;
+        /** Admin only; every stored month of the KPI becomes OK (spec F7 D-1). Idempotent. */
+        delete: operations["removeThreshold"];
         options?: never;
         head?: never;
         patch?: never;
@@ -601,7 +602,17 @@ export interface components {
             kpiCode: string;
             nameEn: string;
             nameAr: string;
+            unit?: string;
             threshold?: components["schemas"]["ThresholdInput"] | null;
+        };
+        ThresholdSaved: components["schemas"]["KpiThreshold"] & {
+            /** @description Stored months of this KPI that are now WARNING and CRITICAL (BR-12) */
+            recalculated: {
+                /** Format: int64 */
+                warning: number;
+                /** Format: int64 */
+                critical: number;
+            };
         };
         Upload: {
             /** Format: int64 */
@@ -1344,7 +1355,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description One entry per KPI of the template (threshold may be null) */
+            /** @description One entry per KPI of the template, in order (threshold may be null); every role may read */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -1353,7 +1364,9 @@ export interface operations {
                     "application/json": components["schemas"]["KpiThreshold"][];
                 };
             };
+            400: components["responses"]["ValidationFailed"];
             401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
         };
     };
     setThreshold: {
@@ -1371,16 +1384,48 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Saved */
+            /** @description Saved (the same values again change nothing and are not audited) */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["KpiThreshold"];
+                    "application/json": components["schemas"]["ThresholdSaved"];
                 };
             };
-            400: components["responses"]["ValidationFailed"];
+            /** @description VALIDATION_FAILED; field codes direction REQUIRED/INVALID, warningValue and criticalValue REQUIRED/INVALID (over 15 integer digits), criticalValue WRONG_ORDER (spec F7 D-2) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    removeThreshold: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kpiId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed, or there was none */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
         };

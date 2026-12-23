@@ -130,6 +130,14 @@ class JdbcTemplateRepository implements TemplateRepository {
     }
 
     @Override
+    public Optional<Long> templateOfKpi(long kpiId) {
+        return jdbc.sql("select template_id from kpi_definition where id = :k")
+                .param("k", kpiId)
+                .query(Long.class)
+                .optional();
+    }
+
+    @Override
     public boolean isAssigned(long templateId, long siteId) {
         return jdbc.sql(
                         "select exists (select 1 from template_site"

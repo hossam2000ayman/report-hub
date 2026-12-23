@@ -7,7 +7,7 @@ info:
     identifier: MIT
   description: |
     Release 1.0 contract (Session 3). Conventions: docs/api-conventions.md.
-    Auth: session cookie + CSRF header on every POST/PUT (ADR-003). Errors: RFC 9457 problem+json with a stable `code`.
+    Auth: session cookie + CSRF header on every POST/PUT/DELETE (ADR-003). Errors: RFC 9457 problem+json with a stable `code`.
 servers:
   - url: /api
 tags:
@@ -420,13 +420,15 @@ paths:
           schema: { type: integer, format: int64 }
       responses:
         '200':
-          description: One entry per KPI of the template (threshold may be null)
+          description: One entry per KPI of the template, in order (threshold may be null); every role may read
           content:
             application/json:
               schema:
                 type: array
                 items: { $ref: '#/components/schemas/KpiThreshold' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /thresholds/{kpiId}:
     parameters:
       - name: kpiId
@@ -444,11 +446,27 @@ paths:
             schema: { $ref: '#/components/schemas/ThresholdInput' }
       responses:
         '200':
-          description: Saved
+          description: Saved (the same values again change nothing and are not audited)
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/KpiThreshold' }
-        '400': { $ref: '#/components/responses/ValidationFailed' }
+              schema: { $ref: '#/components/schemas/ThresholdSaved' }
+        '400':
+          description: >-
+            VALIDATION_FAILED; field codes direction REQUIRED/INVALID, warningValue and criticalValue
+            REQUIRED/INVALID (over 15 integer digits), criticalValue WRONG_ORDER (spec F7 D-2)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [thresholds]
+      operationId: removeThreshold
+      summary: Admin only; every stored month of the KPI becomes OK (spec F7 D-1). Idempotent.
+      responses:
+        '204': { description: 'Removed, or there was none' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
 
@@ -625,7 +643,7 @@ components:
       type: apiKey
       in: cookie
       name: SESSION
-      description: Spring Session cookie. POST/PUT also need the X-XSRF-TOKEN header (value of the XSRF-TOKEN cookie).
+      description: Spring Session cookie. POST/PUT/DELETE also need the X-XSRF-TOKEN header (value of the XSRF-TOKEN cookie).
 
   parameters:
     Page: { name: page, in: query, schema: { type: integer, minimum: 0, default: 0 } }
@@ -941,10 +959,24 @@ components:
         kpiCode: { type: string }
         nameEn: { type: string }
         nameAr: { type: string }
+        unit: { type: string }
         threshold:
           oneOf:
             - $ref: '#/components/schemas/ThresholdInput'
             - type: 'null'
+    ThresholdSaved:
+      allOf:
+        - $ref: '#/components/schemas/KpiThreshold'
+        - type: object
+          required: [recalculated]
+          properties:
+            recalculated:
+              type: object
+              description: Stored months of this KPI that are now WARNING and CRITICAL (BR-12)
+              required: [warning, critical]
+              properties:
+                warning: { type: integer, format: int64 }
+                critical: { type: integer, format: int64 }
 
     # ---- uploads ----
     Upload:

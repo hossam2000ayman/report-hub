@@ -158,6 +158,15 @@ public class ApiClient {
         return request.exchange((req, res) -> res.getBody().readAllBytes());
     }
 
+    public Response delete(String path) {
+        return send(HttpMethod.DELETE, path, null, true);
+    }
+
+    /** A DELETE without the CSRF header, like a request forged by another website. */
+    public Response deleteWithoutCsrf(String path) {
+        return send(HttpMethod.DELETE, path, null, false);
+    }
+
     public Response putWithoutCsrf(String path, String json) {
         return send(HttpMethod.PUT, path, json, false);
     }
