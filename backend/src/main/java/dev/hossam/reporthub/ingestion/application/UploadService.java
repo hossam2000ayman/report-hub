@@ -9,6 +9,8 @@ import dev.hossam.reporthub.datasets.application.TemplateQueries;
 import dev.hossam.reporthub.datasets.domain.Template;
 import dev.hossam.reporthub.datasets.domain.TemplateColumn;
 import dev.hossam.reporthub.ingestion.domain.ParsedRow;
+import dev.hossam.reporthub.ingestion.domain.RawCell;
+import dev.hossam.reporthub.ingestion.domain.RowSink;
 import dev.hossam.reporthub.ingestion.domain.SpreadsheetReader;
 import dev.hossam.reporthub.ingestion.domain.UnreadableFileException;
 import dev.hossam.reporthub.ingestion.domain.Upload;
@@ -289,21 +291,29 @@ public class UploadService {
             throws UnreadableFileException {
         UploadValidator validator = new UploadValidator(columns, month, format);
         List<ParsedRow> batch = new ArrayList<>(uploadId == null ? 0 : BATCH);
-        reader.read(
-                file,
-                format,
-                (rowNo, cells) -> {
-                    deadline.check(); // a row holds at most 1,024 cells: per row bounds the work
-                    Optional<ParsedRow> row = validator.accept(rowNo, cells);
-                    if (uploadId != null && row.isPresent()) {
-                        batch.add(row.get());
-                        if (batch.size() == BATCH) {
-                            uploads.insertRows(uploadId, batch);
-                            batch.clear();
+        RowSink sink =
+                new RowSink() {
+                    @Override
+                    public boolean accept(int rowNo, List<RawCell> cells) {
+                        deadline.check();
+                        Optional<ParsedRow> row = validator.accept(rowNo, cells);
+                        if (uploadId != null && row.isPresent()) {
+                            batch.add(row.get());
+                            if (batch.size() == BATCH) {
+                                uploads.insertRows(uploadId, batch);
+                                batch.clear();
+                            }
                         }
+                        return !validator.stopped();
                     }
-                    return !validator.stopped();
-                });
+
+                    /** Every few KB of input, in every part: the budget covers all the work. */
+                    @Override
+                    public void checkpoint() {
+                        deadline.check();
+                    }
+                };
+        reader.read(file, format, sink);
         if (uploadId != null) {
             uploads.insertRows(uploadId, batch);
         }
