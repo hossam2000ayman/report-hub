@@ -6,13 +6,6 @@
   "language": {
     "switchTo": "English"
   },
-  "health": {
-    "label": "الخادم: {status}",
-    "CHECKING": "جارٍ الفحص…",
-    "UP": "يعمل",
-    "DOWN": "متوقف",
-    "UNREACHABLE": "غير متاح"
-  },
   "auth": {
     "signIn": "تسجيل الدخول",
     "signingIn": "جارٍ تسجيل الدخول…",
@@ -35,13 +28,39 @@
   },
   "shell": {
     "menu": "القائمة الرئيسية",
-    "home": "الرئيسية",
     "signedInAs": "مسجّل الدخول باسم {name}",
     "upload": "رفع"
   },
-  "home": {
-    "welcome": "مرحباً، {name}",
-    "comingSoon": "لوحات المؤشرات ورفع الملفات والتقارير تصل في الإصدارات القادمة."
+  "dashboard": {
+    "title": "لوحة المؤشرات",
+    "template": "القالب",
+    "period": "الفترة",
+    "from": "من",
+    "to": "إلى",
+    "sites": "المواقع",
+    "allSites": "كل المواقع",
+    "noData": "لا توجد بيانات",
+    "kpi": "المؤشر",
+    "trend": "الاتجاه الشهري",
+    "bySite": "مقارنة المواقع",
+    "alerts": "التنبيهات",
+    "noAlerts": "لا توجد تنبيهات في هذه الفترة",
+    "alertsCapped": "عرض {shown} من {total}",
+    "missing": "ملفات ناقصة ({month})",
+    "allUploaded": "كل المواقع رفعت ملفاتها",
+    "noCompleteMonth": "لا يوجد شهر مكتمل في هذه الفترة",
+    "noSites": "ليس لديك مواقع بعد. تواصل مع المدير.",
+    "noTemplates": "لا توجد قوالب بعد.",
+    "inactive": "معطّل",
+    "loading": "جارٍ تحميل لوحة المؤشرات…",
+    "thresholdWarning": "تحذير",
+    "thresholdCritical": "حرج",
+    "exportPdf": "تصدير PDF"
+  },
+  "severity": {
+    "OK": "طبيعي",
+    "WARNING": "تحذير",
+    "CRITICAL": "حرج"
   },
   "notFound": {
     "title": "الصفحة غير موجودة",
@@ -186,7 +205,8 @@
     "SITE_INACTIVE": "هذا الموقع غير نشط ولا يمكنه استقبال ملفات.",
     "TEMPLATE_NOT_ASSIGNED": "هذا القالب غير مخصص لهذا الموقع.",
     "SERVER_BUSY": "يجري فحص ملفات كثيرة الآن. حاول مرة أخرى بعد قليل.",
-    "UPLOAD_VALIDATION_FAILED": "لم يتم حفظ أي شيء. صحّح هذه الأخطاء وأعد الرفع."
+    "UPLOAD_VALIDATION_FAILED": "لم يتم حفظ أي شيء. صحّح هذه الأخطاء وأعد الرفع.",
+    "PERIOD_TOO_LONG": "اختر فترة لا تزيد عن 36 شهراً."
   },
   "fieldErrors": {
     "byField": {
@@ -223,7 +243,9 @@
     "UNKNOWN_OR_INACTIVE_SITE": "بعض هذه المواقع غير موجود أو غير نشط.",
     "NotBlank": "هذا الحقل مطلوب.",
     "FUTURE_MONTH": "لا يمكن رفع شهر في المستقبل.",
-    "INVALID": "هذه القيمة غير صالحة."
+    "INVALID": "هذه القيمة غير صالحة.",
+    "FROM_AFTER_TO": "يجب ألا يكون شهر البداية بعد شهر النهاية.",
+    "PERIOD_TOO_LONG": "اختر فترة لا تزيد عن 36 شهراً."
   },
   "upload": {
     "title": "رفع ملف",

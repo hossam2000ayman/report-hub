@@ -21,7 +21,7 @@ const signingOut = ref(false)
 // One list for the whole menu; items with `roles` show only to those roles (Users: ADMIN, F1.5).
 // The server checks every call anyway; hiding links is only for comfort.
 const allItems = computed<MenuItem[]>(() => [
-  { to: '/', label: t('shell.home'), icon: 'pi pi-home' },
+  { to: '/', label: t('dashboard.title'), icon: 'pi pi-chart-bar' },
   {
     to: '/upload',
     label: t('shell.upload'),

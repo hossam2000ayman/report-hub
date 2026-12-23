@@ -6,13 +6,6 @@
   "language": {
     "switchTo": "العربية"
   },
-  "health": {
-    "label": "Backend: {status}",
-    "CHECKING": "checking…",
-    "UP": "UP",
-    "DOWN": "DOWN",
-    "UNREACHABLE": "unreachable"
-  },
   "auth": {
     "signIn": "Sign in",
     "signingIn": "Signing in…",
@@ -35,13 +28,39 @@
   },
   "shell": {
     "menu": "Main menu",
-    "home": "Home",
     "signedInAs": "Signed in as {name}",
     "upload": "Upload"
   },
-  "home": {
-    "welcome": "Welcome, {name}",
-    "comingSoon": "Dashboards, uploads and reports arrive in the next releases."
+  "dashboard": {
+    "title": "Dashboard",
+    "template": "Template",
+    "period": "Period",
+    "from": "From",
+    "to": "To",
+    "sites": "Sites",
+    "allSites": "All sites",
+    "noData": "No data",
+    "kpi": "KPI",
+    "trend": "Trend by month",
+    "bySite": "Sites compared",
+    "alerts": "Alerts",
+    "noAlerts": "No alerts in this period",
+    "alertsCapped": "Showing {shown} of {total}",
+    "missing": "Missing uploads ({month})",
+    "allUploaded": "All sites uploaded",
+    "noCompleteMonth": "No complete month in this period",
+    "noSites": "You have no sites yet. Ask your admin.",
+    "noTemplates": "There are no templates yet.",
+    "inactive": "deactivated",
+    "loading": "Loading the dashboard…",
+    "thresholdWarning": "Warning",
+    "thresholdCritical": "Critical",
+    "exportPdf": "Export PDF"
+  },
+  "severity": {
+    "OK": "OK",
+    "WARNING": "Warning",
+    "CRITICAL": "Critical"
   },
   "notFound": {
     "title": "Page not found",
@@ -186,7 +205,8 @@
     "SITE_INACTIVE": "This site is deactivated and can't receive uploads.",
     "TEMPLATE_NOT_ASSIGNED": "This template isn't assigned to this site.",
     "SERVER_BUSY": "Many files are being checked right now. Try again in a moment.",
-    "UPLOAD_VALIDATION_FAILED": "Nothing was saved. Fix these errors and upload again."
+    "UPLOAD_VALIDATION_FAILED": "Nothing was saved. Fix these errors and upload again.",
+    "PERIOD_TOO_LONG": "Choose a period of 36 months or less."
   },
   "fieldErrors": {
     "byField": {
@@ -223,7 +243,9 @@
     "UNKNOWN_OR_INACTIVE_SITE": "Some of these sites don't exist or are deactivated.",
     "NotBlank": "This field is required.",
     "FUTURE_MONTH": "A future month can't be uploaded.",
-    "INVALID": "This value is invalid."
+    "INVALID": "This value is invalid.",
+    "FROM_AFTER_TO": "The start month must not be after the end month.",
+    "PERIOD_TOO_LONG": "Choose a period of 36 months or less."
   },
   "upload": {
     "title": "Upload a file",
