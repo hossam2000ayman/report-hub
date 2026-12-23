@@ -2,23 +2,31 @@ package dev.hossam.reporthub.ingestion.api;
 
 import dev.hossam.reporthub.analytics.application.KpiAlert;
 import dev.hossam.reporthub.identity.application.UserNames;
+import dev.hossam.reporthub.ingestion.application.UploadQueries;
 import dev.hossam.reporthub.ingestion.application.UploadService;
 import dev.hossam.reporthub.ingestion.application.UploadService.Accepted;
 import dev.hossam.reporthub.ingestion.application.UploadService.UploadForm;
 import dev.hossam.reporthub.ingestion.domain.Upload;
+import dev.hossam.reporthub.ingestion.domain.UploadRepository;
 import dev.hossam.reporthub.shared.security.Roles;
 import dev.hossam.reporthub.shared.security.SignedInUser;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.net.URI;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -32,10 +40,12 @@ import org.springframework.web.multipart.MultipartFile;
 class UploadController {
 
     private final UploadService uploads;
+    private final UploadQueries queries;
     private final UserNames names;
 
-    UploadController(UploadService uploads, UserNames names) {
+    UploadController(UploadService uploads, UploadQueries queries, UserNames names) {
         this.uploads = uploads;
+        this.queries = queries;
         this.names = names;
     }
 
@@ -88,6 +98,9 @@ class UploadController {
         }
     }
 
+    /** Contract {@code UploadPage}. */
+    record UploadPageResponse(List<UploadResponse> items, int page, int size, long totalItems) {}
+
     /** Contract {@code UploadResult}. */
     record UploadResultResponse(
             UploadResponse upload, boolean replacedPrevious, List<AlertResponse> alerts) {}
@@ -116,6 +129,37 @@ class UploadController {
         return ResponseEntity.created(
                         URI.create("/api/uploads/" + accepted.upload().id() + "/history"))
                 .body(body);
+    }
+
+    @GetMapping
+    @PreAuthorize(Roles.ANY_SIGNED_IN)
+    UploadPageResponse list(
+            @AuthenticationPrincipal SignedInUser user,
+            @RequestParam(required = false) Long siteId,
+            @RequestParam(required = false) Long templateId,
+            @RequestParam(required = false) String month,
+            @RequestParam(defaultValue = "0") @Min(0) int page,
+            @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size,
+            @RequestParam(required = false) String sort) {
+        UploadRepository.Page result =
+                queries.list(user, siteId, templateId, month, page, size, sort);
+        return new UploadPageResponse(responses(result.items()), page, size, result.totalItems());
+    }
+
+    @GetMapping("/{uploadId}/history")
+    @PreAuthorize(Roles.ANY_SIGNED_IN)
+    List<UploadResponse> history(
+            @AuthenticationPrincipal SignedInUser user, @PathVariable long uploadId) {
+        return responses(queries.history(user, uploadId));
+    }
+
+    /** One name lookup per answer, not one per upload. */
+    private List<UploadResponse> responses(List<Upload> items) {
+        Map<Long, String> byId =
+                names.of(items.stream().map(Upload::uploadedById).collect(Collectors.toSet()));
+        return items.stream()
+                .map(u -> UploadResponse.of(u, byId.getOrDefault(u.uploadedById(), "")))
+                .toList();
     }
 
     /** A browser sends an empty, nameless part when no file was chosen: that is "required". */

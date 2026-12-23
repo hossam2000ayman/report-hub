@@ -516,14 +516,17 @@ paths:
     get:
       tags: [uploads]
       operationId: listUploads
-      summary: Active uploads visible to the user (BR-05)
+      summary: Active uploads visible to the user (BR-05), newest first by default
       parameters:
         - { name: siteId, in: query, schema: { type: integer, format: int64 } }
         - { name: templateId, in: query, schema: { type: integer, format: int64 } }
         - { name: month, in: query, schema: { $ref: '#/components/schemas/Month' } }
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/Size'
-        - $ref: '#/components/parameters/Sort'
+        - name: sort
+          in: query
+          description: 'uploadedAt (default, desc), month or siteId, then ,asc or ,desc (UNKNOWN_SORT otherwise)'
+          schema: { type: string, examples: ['uploadedAt,desc'] }
       responses:
         '200':
           description: Page of uploads
@@ -550,8 +553,12 @@ paths:
               schema:
                 type: array
                 items: { $ref: '#/components/schemas/Upload' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404':
+          description: NOT_FOUND; the upload doesn't exist or isn't on one of the user's sites (spec F4 D-11)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
 
   # ---------------- dashboard (F5, F7) ----------------
   /dashboard:
