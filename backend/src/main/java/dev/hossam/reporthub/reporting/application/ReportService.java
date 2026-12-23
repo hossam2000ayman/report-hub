@@ -46,6 +46,9 @@ import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * US-12: an A4 PDF of one template, period and set of sites, in Arabic or English. Every number
@@ -72,6 +75,7 @@ public class ReportService {
     private final HtmlWriter html;
     private final PdfWriter pdf;
     private final Clock clock;
+    private final TransactionTemplate snapshot;
 
     public ReportService(
             ReportThrottle throttle,
@@ -82,7 +86,8 @@ public class ReportService {
             ReportCharts charts,
             HtmlWriter html,
             PdfWriter pdf,
-            Clock clock) {
+            Clock clock,
+            PlatformTransactionManager transactions) {
         this.throttle = throttle;
         this.dashboards = dashboards;
         this.company = company;
@@ -92,6 +97,11 @@ public class ReportService {
         this.html = html;
         this.pdf = pdf;
         this.clock = clock;
+        // security review (H1): summary, charts and outliers from one consistent snapshot, so an
+        // upload landing in between can't make them disagree; rendering happens after, outside it
+        this.snapshot = new TransactionTemplate(transactions);
+        this.snapshot.setReadOnly(true);
+        this.snapshot.setIsolationLevel(TransactionDefinition.ISOLATION_REPEATABLE_READ);
     }
 
     /** The request as sent (contract {@code ReportRequest}). */
@@ -113,7 +123,7 @@ public class ReportService {
                                         ErrorCode.REPORT_IN_PROGRESS,
                                         "A report is already being prepared."))) {
             Instant started = clock.instant();
-            Built built = build(user, request, lang);
+            Built built = snapshot.execute(status -> build(user, request, lang));
             ReportModel model = built.model();
             Dashboard d = built.dashboard();
             Pdf rendered = pdf.write(html.write(model));
@@ -140,7 +150,8 @@ public class ReportService {
 
     /** The XHTML a PDF would be rendered from (for tests: dir, escaping, numbers). */
     String html(SignedInUser user, ReportRequest request) {
-        return html.write(build(user, request, lang(request.lang())).model());
+        String lang = lang(request.lang());
+        return html.write(snapshot.execute(status -> build(user, request, lang)).model());
     }
 
     private Built build(SignedInUser user, ReportRequest request, String lang) {

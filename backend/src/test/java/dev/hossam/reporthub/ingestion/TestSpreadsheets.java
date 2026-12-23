@@ -149,6 +149,58 @@ public final class TestSpreadsheets {
         return rewriteZip(xlsx, "xl/worksheets/sheet1.xml", text -> bomb);
     }
 
+    /**
+     * Random hex in an XML comment: it barely compresses (about 2×), so POI's inflate-ratio guard
+     * doesn't see it, yet the part is big. Threat model: memory exhaustion through metadata parts
+     * that POI parses into a DOM tree before any streaming cap applies.
+     */
+    public static String randomComment(int chars) {
+        java.util.SplittableRandom random = new java.util.SplittableRandom(7);
+        StringBuilder text = new StringBuilder(chars + 10).append("<!--");
+        while (text.length() < chars) {
+            text.append(Integer.toHexString(random.nextInt()));
+        }
+        return text.append("-->").toString();
+    }
+
+    /** The workbook with {@code count} extra, tiny entries (a zip with very many parts). */
+    public static byte[] withExtraEntries(byte[] xlsx, int count) {
+        return withEntries(xlsx, count, i -> "customXml/item" + i + ".xml", i -> "<a/>", null);
+    }
+
+    /**
+     * The workbook plus extra entries named and filled by the given functions, and an optional
+     * archive comment (e.g. bytes that look like a second end-of-central-directory record).
+     */
+    public static byte[] withEntries(
+            byte[] xlsx,
+            int count,
+            java.util.function.IntFunction<String> name,
+            java.util.function.IntFunction<String> content,
+            String comment) {
+        try (var in = new java.util.zip.ZipInputStream(new java.io.ByteArrayInputStream(xlsx));
+                var bytes = new java.io.ByteArrayOutputStream();
+                var out = new java.util.zip.ZipOutputStream(bytes)) {
+            for (var e = in.getNextEntry(); e != null; e = in.getNextEntry()) {
+                out.putNextEntry(new java.util.zip.ZipEntry(e.getName()));
+                in.transferTo(out);
+                out.closeEntry();
+            }
+            for (int i = 0; i < count; i++) {
+                out.putNextEntry(new java.util.zip.ZipEntry(name.apply(i)));
+                out.write(content.apply(i).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                out.closeEntry();
+            }
+            if (comment != null) {
+                out.setComment(comment);
+            }
+            out.finish();
+            return bytes.toByteArray();
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+    }
+
     /** The workbook with its first sheet replaced by hand-written {@code <sheetData>} content. */
     public static byte[] withSheetData(byte[] xlsx, String sheetData) {
         String sheet =
@@ -275,7 +327,7 @@ public final class TestSpreadsheets {
         return out.toByteArray();
     }
 
-    private static byte[] rewriteZip(
+    public static byte[] rewriteZip(
             byte[] zip, String entryName, java.util.function.UnaryOperator<String> change) {
         try (ZipInputStream in = new ZipInputStream(new ByteArrayInputStream(zip))) {
             ByteArrayOutputStream bytes = new ByteArrayOutputStream();

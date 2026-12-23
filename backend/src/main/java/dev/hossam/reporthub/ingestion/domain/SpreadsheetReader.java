@@ -14,6 +14,22 @@ public interface SpreadsheetReader {
      */
     UploadValidator.Format detect(Path file, String fileName) throws UnreadableFileException;
 
+    /**
+     * {@link #detect} plus the preparation a format needs (an xlsx's checked copy, security review
+     * H1), done once; the result is read as often as needed and closed by the caller.
+     */
+    Prepared prepare(Path file, String fileName) throws UnreadableFileException;
+
+    /** A detected, checked file. */
+    interface Prepared extends AutoCloseable {
+        UploadValidator.Format format();
+
+        void read(RowSink sink) throws UnreadableFileException;
+
+        @Override
+        void close();
+    }
+
     /** Streams every row to the sink, in file order, until the end or until the sink says stop. */
     void read(Path file, UploadValidator.Format format, RowSink sink)
             throws UnreadableFileException;

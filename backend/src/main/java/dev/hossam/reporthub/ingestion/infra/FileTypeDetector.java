@@ -34,6 +34,15 @@ final class FileTypeDetector {
     }
 
     Format detect(Path file, String fileName) throws UnreadableFileException {
+        Format format = sniff(file, fileName);
+        if (format == Format.XLSX) {
+            xlsx.checkWorkbook(file); // strict OOXML, macro workbooks, Word files → refused
+        }
+        return format;
+    }
+
+    /** Bytes and name only; an xlsx still needs {@link XlsxRowReader#checkWorkbook}. */
+    Format sniff(Path file, String fileName) throws UnreadableFileException {
         byte[] head = firstBytes(file, TEXT_PROBE);
         if (startsWith(head, OLE2)) {
             throw new UnreadableFileException(Reason.OLD_OR_ENCRYPTED);
@@ -44,7 +53,6 @@ final class FileTypeDetector {
                 if (!zip) {
                     throw new UnreadableFileException(Reason.WRONG_TYPE);
                 }
-                xlsx.checkWorkbook(file); // strict OOXML, macro workbooks, Word files → refused
                 return Format.XLSX;
             }
             case "csv" -> {

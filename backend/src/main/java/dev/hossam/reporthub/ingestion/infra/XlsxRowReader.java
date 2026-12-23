@@ -46,7 +46,8 @@ import org.xml.sax.helpers.DefaultHandler;
  * of memory on big files), nor POI's shared-strings or styles tables: small SAX handlers read only
  * what an upload needs, with hard caps, so a crafted file can't exhaust memory. XML is read with
  * POI's hardened parser (no DTDs, no external entities). Zip bombs are stopped by POI's {@code
- * ZipSecureFile} limits, set in {@link PoiSpreadsheetReader}.
+ * ZipSecureFile} limits, set in {@link PoiSpreadsheetReader}, and the parts POI parses whole are
+ * capped by {@link ZipPrecheck} first.
  */
 final class XlsxRowReader {
 
@@ -77,15 +78,40 @@ final class XlsxRowReader {
 
     /** Refuses files that are ZIPs but not a normal workbook: strict OOXML, .xlsm, .docx... */
     void checkWorkbook(Path file) throws UnreadableFileException {
-        OPCPackage pkg = open(file);
-        try {
-            requireWorkbook(pkg);
-        } finally {
-            pkg.revert();
+        try (ZipPrecheck.Checked checked = prepare(file)) {
+            // checked and a workbook: nothing more to do
         }
     }
 
+    /**
+     * The checked copy (security review H1) of a real workbook, to read as often as needed; the
+     * caller closes it (that deletes the copy).
+     */
+    ZipPrecheck.Checked prepare(Path file) throws UnreadableFileException {
+        ZipPrecheck.Checked checked = ZipPrecheck.check(file);
+        try {
+            OPCPackage pkg = open(checked.path());
+            try {
+                requireWorkbook(pkg);
+            } finally {
+                pkg.revert();
+            }
+            return checked;
+        } catch (UnreadableFileException | RuntimeException e) {
+            checked.close();
+            throw e;
+        }
+    }
+
+    /** POI only ever opens the checked copy (security review H1, {@link ZipPrecheck}). */
     void read(Path file, RowSink sink) throws UnreadableFileException {
+        try (ZipPrecheck.Checked checked = ZipPrecheck.check(file)) {
+            readChecked(checked.path(), sink);
+        }
+    }
+
+    /** Reads a copy made by {@link #prepare}. */
+    void readChecked(Path file, RowSink sink) throws UnreadableFileException {
         OPCPackage pkg = open(file);
         try {
             requireWorkbook(pkg);

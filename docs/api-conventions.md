@@ -51,6 +51,7 @@ Never a stack trace. `errors[]` appears for validation problems only.
 | 409 | `TEMPLATE_NOT_ASSIGNED` | Upload of a template that isn't assigned to the site (spec F3 D-4) |
 | 409 | `SELF_CHANGE_NOT_ALLOWED` | Admin changes their own role or active flag, or resets their own password (no self-lockout) |
 | 413 | `FILE_TOO_LARGE` | File > 10 MB (BR-02), or an xlsx that unpacks to too much (`reason: TOO_MUCH_DATA`), or company logo > 1 MB (F2) |
+| 413 | `REQUEST_TOO_LARGE` | A request body other than an upload is over 1 MB (H1) |
 | 415 | `UNSUPPORTED_FILE_TYPE` | Not a real `.xlsx`/`.csv` by its bytes and name (BR-02), with a `reason` (below); logo not a real PNG/JPEG by its bytes (F2) |
 | 422 | `UPLOAD_VALIDATION_FAILED` | Any row/header error; `errors[]` has every error (BR-02, BR-03, BR-10) |
 | 429 | `REPORT_IN_PROGRESS` | A report of this user is still being prepared, or two are running in the app (spec F6 D-2); `Retry-After: 5` |

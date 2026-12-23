@@ -7,6 +7,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.DisabledException;
@@ -125,6 +126,26 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         ProblemDetail problem =
                 Problems.of(ErrorCode.VALIDATION_FAILED, "Some parameters are invalid.", errors);
         return new ResponseEntity<>(problem, headers, problem.getStatus());
+    }
+
+    /**
+     * A chunked body that went past the limit while Jackson read it (RequestBodyLimitFilter): 413,
+     * not 400. Any other unreadable body stays the parent's 400.
+     */
+    @Override
+    protected ResponseEntity<Object> handleHttpMessageNotReadable(
+            HttpMessageNotReadableException ex,
+            HttpHeaders headers,
+            HttpStatusCode status,
+            WebRequest request) {
+        for (Throwable t = ex; t != null; t = t.getCause()) {
+            if (t.getClass().getSimpleName().equals("BodyTooLargeException")) {
+                ProblemDetail problem =
+                        Problems.of(ErrorCode.REQUEST_TOO_LARGE, "The request body is too large.");
+                return new ResponseEntity<>(problem, headers, problem.getStatus());
+            }
+        }
+        return super.handleHttpMessageNotReadable(ex, headers, status, request);
     }
 
     /** Spring lists codes from specific ("Max.list.size") to general ("Max"); we want "Max". */

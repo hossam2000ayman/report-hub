@@ -48,6 +48,44 @@ public class PoiSpreadsheetReader implements SpreadsheetReader {
     }
 
     @Override
+    public Prepared prepare(Path file, String fileName) throws UnreadableFileException {
+        Format format = detector.sniff(file, fileName);
+        if (format == Format.CSV) {
+            return new Prepared() {
+                @Override
+                public Format format() {
+                    return Format.CSV;
+                }
+
+                @Override
+                public void read(RowSink sink) throws UnreadableFileException {
+                    csv.read(file, sink);
+                }
+
+                @Override
+                public void close() {}
+            };
+        }
+        ZipPrecheck.Checked checked = xlsx.prepare(file); // one checked copy for both passes
+        return new Prepared() {
+            @Override
+            public Format format() {
+                return Format.XLSX;
+            }
+
+            @Override
+            public void read(RowSink sink) throws UnreadableFileException {
+                xlsx.readChecked(checked.path(), sink);
+            }
+
+            @Override
+            public void close() {
+                checked.close();
+            }
+        };
+    }
+
+    @Override
     public void read(Path file, Format format, RowSink sink) throws UnreadableFileException {
         switch (format) {
             case XLSX -> xlsx.read(file, sink);

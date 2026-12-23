@@ -249,6 +249,216 @@ class SpreadsheetReaderTest {
                 .isEqualTo(Reason.TOO_MUCH_DATA);
     }
 
+    /**
+     * Threat model (security review, H1): parts POI parses whole are capped before it opens them.
+     */
+    @Test
+    void BR02_oversizedContentTypesPartRefused() throws Exception {
+        byte[] plain = TestSpreadsheets.xlsx(List.of(List.of("Date"), List.of("2026-10-01")));
+        byte[] big =
+                TestSpreadsheets.rewriteZip(
+                        plain,
+                        "[Content_Types].xml",
+                        text ->
+                                text.replace(
+                                        "<Types",
+                                        TestSpreadsheets.randomComment(2_000_000) + "<Types"));
+
+        assertThat(refusal("big.xlsx", big)).isEqualTo(Reason.TOO_MUCH_DATA);
+    }
+
+    @Test
+    void BR02_oversizedRelationshipsPartRefused() throws Exception {
+        byte[] plain = TestSpreadsheets.xlsx(List.of(List.of("Date"), List.of("2026-10-01")));
+        byte[] big =
+                TestSpreadsheets.rewriteZip(
+                        plain,
+                        "_rels/.rels",
+                        text ->
+                                text.replace(
+                                        "<Relationships",
+                                        TestSpreadsheets.randomComment(2_000_000)
+                                                + "<Relationships"));
+
+        assertThat(refusal("big.xlsx", big)).isEqualTo(Reason.TOO_MUCH_DATA);
+    }
+
+    @Test
+    void BR02_tooManyZipEntriesRefused() throws Exception {
+        byte[] plain = TestSpreadsheets.xlsx(List.of(List.of("Date"), List.of("2026-10-01")));
+
+        assertThat(refusal("many.xlsx", TestSpreadsheets.withExtraEntries(plain, 2_000)))
+                .isEqualTo(Reason.TOO_MUCH_DATA);
+        // a normal workbook with a few extra parts is still fine
+        Path ok = file("ok.xlsx", TestSpreadsheets.withExtraEntries(plain, 20));
+        assertThat(readAll(ok, "ok.xlsx")).hasSize(2);
+    }
+
+    /** A big part under any name is capped: the rule isn't "known names only" (review H1). */
+    @Test
+    void BR02_bigPartUnderAnUnusualNameRefused() throws Exception {
+        byte[] plain = TestSpreadsheets.xlsx(List.of(List.of("Date"), List.of("2026-10-01")));
+        byte[] big =
+                TestSpreadsheets.withEntries(
+                        plain,
+                        1,
+                        i -> "xl/props-renamed.xml",
+                        i -> "<p>" + TestSpreadsheets.randomComment(2_000_000) + "</p>",
+                        null);
+
+        assertThat(refusal("renamed.xlsx", big)).isEqualTo(Reason.TOO_MUCH_DATA);
+    }
+
+    /** Many parts each just under the per-part cap hit the total budget. */
+    @Test
+    void BR02_manyPartsJustUnderTheCapHitTheTotal() throws Exception {
+        byte[] plain = TestSpreadsheets.xlsx(List.of(List.of("Date"), List.of("2026-10-01")));
+        String almostOneMb = TestSpreadsheets.randomComment(900_000);
+        byte[] many =
+                TestSpreadsheets.withEntries(
+                        plain, 6, i -> "xl/_rels/extra" + i + ".xml.rels", i -> almostOneMb, null);
+
+        assertThat(refusal("many-rels.xlsx", many)).isEqualTo(Reason.TOO_MUCH_DATA);
+    }
+
+    /** A declared content type can't lift the cap off a part POI parses whole (review H1). */
+    @Test
+    void BR02_bigRelsDeclaredAsAnImageRefused() throws Exception {
+        byte[] plain = TestSpreadsheets.xlsx(List.of(List.of("Date"), List.of("2026-10-01")));
+        byte[] declared =
+                TestSpreadsheets.rewriteZip(
+                        plain,
+                        "[Content_Types].xml",
+                        t ->
+                                t.replace(
+                                        "</Types>",
+                                        "<Override PartName=\"/xl/_rels/workbook.xml.rels\" ContentType=\"image/png\"/></Types>"));
+        byte[] big =
+                TestSpreadsheets.rewriteZip(
+                        declared,
+                        "xl/_rels/workbook.xml.rels",
+                        t ->
+                                t.replace(
+                                        "<Relationships",
+                                        TestSpreadsheets.randomComment(2_000_000)
+                                                + "<Relationships"));
+
+        assertThat(refusal("rels.xlsx", big)).isIn(Reason.TOO_MUCH_DATA, Reason.DAMAGED);
+    }
+
+    /** The workbook part is found through the root relationships and always capped. */
+    @Test
+    void BR02_bigWorkbookDeclaredAsASheetRefused() throws Exception {
+        byte[] plain = TestSpreadsheets.xlsx(List.of(List.of("Date"), List.of("2026-10-01")));
+        byte[] declared =
+                TestSpreadsheets.rewriteZip(
+                        plain,
+                        "[Content_Types].xml",
+                        t ->
+                                t.replace(
+                                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml",
+                                        "application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"));
+        byte[] big =
+                TestSpreadsheets.rewriteZip(
+                        declared,
+                        "xl/workbook.xml",
+                        t ->
+                                t.replace(
+                                        "<workbook",
+                                        TestSpreadsheets.randomComment(2_000_000) + "<workbook"));
+
+        assertThat(refusal("wb.xlsx", big)).isIn(Reason.TOO_MUCH_DATA, Reason.WRONG_TYPE);
+    }
+
+    /** Root relationships POI would resolve differently from a plain path are refused. */
+    @Test
+    void BR02_unusualRootTargetsRefused() throws Exception {
+        byte[] plain = TestSpreadsheets.xlsx(List.of(List.of("Date"), List.of("2026-10-01")));
+
+        byte[] dotted =
+                TestSpreadsheets.rewriteZip(
+                        plain,
+                        "_rels/.rels",
+                        t ->
+                                t.replace(
+                                        "Target=\"xl/workbook.xml\"",
+                                        "Target=\"./xl/workbook.xml\""));
+        assertThat(refusal("dotted.xlsx", dotted)).isIn(Reason.DAMAGED, Reason.WRONG_TYPE);
+
+        byte[] external =
+                TestSpreadsheets.rewriteZip(
+                        plain,
+                        "_rels/.rels",
+                        t ->
+                                t.replace(
+                                        "Target=\"xl/workbook.xml\"",
+                                        "Target=\"xl/workbook.xml\" TargetMode=\"External\""));
+        assertThat(refusal("external.xlsx", external)).isIn(Reason.DAMAGED, Reason.WRONG_TYPE);
+    }
+
+    /** Names that could be spelled two ways (percent escapes, non-ASCII) are refused. */
+    @Test
+    void BR02_encodedOrNonAsciiNamesRefused() throws Exception {
+        byte[] plain = TestSpreadsheets.xlsx(List.of(List.of("Date"), List.of("2026-10-01")));
+        byte[] nonAscii =
+                TestSpreadsheets.withEntries(plain, 1, i -> "xl/\u00e9.xml", i -> "<a/>", null);
+        assertThat(refusal("nonascii.xlsx", nonAscii)).isEqualTo(Reason.DAMAGED);
+
+        byte[] escaped =
+                TestSpreadsheets.rewriteZip(
+                        plain,
+                        "[Content_Types].xml",
+                        t ->
+                                t.replace(
+                                        "</Types>",
+                                        "<Override PartName=\"/xl/%C3%A9.xml\" ContentType=\"image/png\"/></Types>"));
+        assertThat(refusal("escaped.xlsx", escaped)).isEqualTo(Reason.DAMAGED);
+    }
+
+    /** A content-types entry in a foreign namespace can't mask a part (namespace confusion). */
+    @Test
+    void BR02_foreignNamespaceInContentTypesRefused() throws Exception {
+        byte[] plain = TestSpreadsheets.xlsx(List.of(List.of("Date"), List.of("2026-10-01")));
+        byte[] masked =
+                TestSpreadsheets.rewriteZip(
+                        plain,
+                        "[Content_Types].xml",
+                        t ->
+                                t.replace(
+                                        "</Types>",
+                                        "<x:Override xmlns:x=\"urn:other\" PartName=\"/docProps/core.xml\" ContentType=\"image/png\"/></Types>"));
+
+        assertThat(refusal("masked.xlsx", masked)).isEqualTo(Reason.DAMAGED);
+    }
+
+    /** Names that two zip readers could see differently are refused outright. */
+    @Test
+    void BR02_ambiguousPartNamesRefused() throws Exception {
+        byte[] plain = TestSpreadsheets.xlsx(List.of(List.of("Date"), List.of("2026-10-01")));
+
+        for (String bad : List.of("xl\\worksheets\\sheet9.xml", "/xl/x.xml", "xl/../x.xml")) {
+            byte[] file = TestSpreadsheets.withEntries(plain, 1, i -> bad, i -> "<a/>", null);
+            assertThat(refusal("bad.xlsx", file)).as(bad).isEqualTo(Reason.DAMAGED);
+        }
+        byte[] twice =
+                TestSpreadsheets.withEntries(plain, 1, i -> "XL/WORKBOOK.XML", i -> "<a/>", null);
+        assertThat(refusal("twice.xlsx", twice)).isEqualTo(Reason.DAMAGED);
+    }
+
+    /**
+     * Bytes that look like a second end-of-central-directory record in the archive comment: POI
+     * only ever opens a clean copy of the entries we checked, so it reads the same workbook.
+     */
+    @Test
+    void BR02_fakeEndRecordInTheCommentChangesNothing() throws Exception {
+        byte[] plain = TestSpreadsheets.xlsx(List.of(List.of("Date"), List.of("2026-10-01")));
+        byte[] tricky =
+                TestSpreadsheets.withEntries(
+                        plain, 0, i -> "", i -> "", "PK\u0005\u0006\u0000\u0000\u0000\u0000");
+
+        assertThat(readAll(file("tricky.xlsx", tricky), "tricky.xlsx")).hasSize(2);
+    }
+
     @Test
     void BR02_tooManySharedTextsRefused() throws Exception {
         List<List<Object>> rows = new ArrayList<>();
