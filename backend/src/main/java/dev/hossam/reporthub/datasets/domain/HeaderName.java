@@ -3,12 +3,14 @@ package dev.hossam.reporthub.datasets.domain;
 import java.text.Normalizer;
 import java.util.Locale;
 import java.util.regex.Pattern;
+import org.springframework.modulith.NamedInterface;
 
 /**
  * BR-03: file headers match template headers "case- and space-insensitive", in either language. One
  * normaliser for the template editor (uniqueness) and the upload (matching, F4), so the two can
  * never disagree (spec F3 D-7).
  */
+@NamedInterface("model")
 public final class HeaderName {
 
     /**

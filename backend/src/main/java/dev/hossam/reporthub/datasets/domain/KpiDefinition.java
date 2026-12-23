@@ -1,6 +1,7 @@
 package dev.hossam.reporthub.datasets.domain;
 
 import java.math.BigDecimal;
+import org.springframework.modulith.NamedInterface;
 
 /**
  * A KPI computed for every upload of a template (contract {@code KpiDefinition}, US-04).
@@ -9,6 +10,7 @@ import java.math.BigDecimal;
  * @param columnKey the template column it is computed over
  * @param rowLimitOp with {@code rowLimitValue}: only for PCT_OUTSIDE, e.g. GT 30
  */
+@NamedInterface("model")
 public record KpiDefinition(
         Long id,
         String code,

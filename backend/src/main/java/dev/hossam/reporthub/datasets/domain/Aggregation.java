@@ -1,6 +1,9 @@
 package dev.hossam.reporthub.datasets.domain;
 
+import org.springframework.modulith.NamedInterface;
+
 /** How a KPI is computed over one column (contract {@code Aggregation}, US-04). */
+@NamedInterface("model")
 public enum Aggregation {
     AVG,
     MIN,

@@ -2,12 +2,14 @@ package dev.hossam.reporthub.datasets.domain;
 
 import java.util.List;
 import java.util.Set;
+import org.springframework.modulith.NamedInterface;
 
 /**
  * A saved template with its columns (in order), KPIs and assigned sites.
  *
  * @param locked true once it has uploads (BR-11): columns can't change any more
  */
+@NamedInterface("model")
 public record Template(
         long id,
         String nameEn,
