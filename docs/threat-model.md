@@ -14,7 +14,7 @@
 
 ## Trust boundaries
 1. **Browser → Spring Boot app** (internet, HTTPS). Everything the browser sends is untrusted, including uploaded files.
-2. **App → PostgreSQL** (Neon, TLS with `sslmode=require`).
+2. **App → PostgreSQL** (Neon, TLS with the certificate checked: `sslmode=verify-full`).
 3. **PDF output → reader's PDF viewer / Excel template → user's Excel.**
 
 ## Threats (STRIDE) and mitigations
@@ -50,7 +50,8 @@
   Rotate `DEMO_PASSWORD` when this is first deployed.
 - **Deployment (D1):** secrets (`DATABASE_*`, `DEMO_PASSWORD`, `DEMO_ADMIN_PASSWORD`) exist only in Render's
   environment, never in git (`render.yaml` marks them `sync: false`); the app reaches Neon over TLS
-  (`sslmode=require`); deploys happen only after CI passes. The public health URL (liveness) reveals only
+  with the certificate and host name checked (`sslmode=verify-full`; `DatabaseTlsGuard` stops the start-up in
+  `prod`/`demo` if a remote database URL asks for less, since `require` trusts any certificate); deploys happen only after CI passes. The public health URL (liveness) reveals only
   `UP`. Steps and rotation: `docs/runbook.md`.
 - `DemoReset` (demo profile only, never local or prod): every night at 03:00 Cairo, all data is wiped and re-seeded;
   sessions go too, so everyone is signed out. Audited as `DEMO_RESET`.

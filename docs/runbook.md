@@ -8,7 +8,7 @@ Decisions behind it: ADR-007 (hosting), ADR-009 (demo module), ADR-003 (sessions
 | Part | Where | Notes |
 |---|---|---|
 | App | Render free web service `reporthub-demo` (Docker, Frankfurt), defined in `render.yaml` | 0.1 CPU, 512 MB; profile `demo`; deploys only when CI on `main` is green (`autoDeployTrigger: checksPass`) |
-| Database | Neon free project (AWS Frankfurt, `aws-eu-central-1`) | 100 CU-hours a month, scales to zero after 5 min idle; TLS (`sslmode=require`) |
+| Database | Neon free project (AWS Frankfurt, `aws-eu-central-1`) | 100 CU-hours a month, scales to zero after 5 min idle; TLS with the certificate checked (`sslmode=verify-full`, Let's Encrypt root in the JVM's CA list) |
 | Uptime | UptimeRobot HTTP monitor, every 5 min | Keeps Render awake (free services sleep after 15 min) without waking Neon |
 | Demo data | Seeded on an empty database at start-up; reset every night at 03:00 Cairo time | 24 readings a day ≈ 48 MB; seed ≈ 70 s on Render's CPU |
 
@@ -28,7 +28,7 @@ slow (the JVM is still warming up); later ones are fast.
 | `SPRING_PROFILES_ACTIVE` | `render.yaml` | `demo` |
 | `REPORTHUB_DEMO_READINGS_PER_DAY` | `render.yaml` | `24` |
 | `JAVA_TOOL_OPTIONS` | `render.yaml` | `-XX:MaxRAMPercentage=75 -XX:+UseSerialGC` |
-| `DATABASE_URL` | Render dashboard (secret) | `jdbc:postgresql://<neon direct host>/<db>?sslmode=require` (Neon shows `postgresql://…`; write it in this JDBC form, without the user and password) |
+| `DATABASE_URL` | Render dashboard (secret) | `jdbc:postgresql://<neon direct host>/<db>?sslmode=verify-full&sslfactory=org.postgresql.ssl.DefaultJavaSSLFactory` (Neon shows `postgresql://…?sslmode=require`; write it in this JDBC form, without the user and password, and with **`verify-full`**: `require` encrypts but trusts any certificate, so the app refuses to start with it) |
 | `DATABASE_USER`, `DATABASE_PASSWORD` | Render dashboard (secret) | From Neon's connection details |
 | `DEMO_PASSWORD` | Render dashboard (secret) | Public password of the demo uploader and viewer, shown on the sign-in page; 10+ characters; **new for this deploy** |
 | `DEMO_ADMIN_PASSWORD` | Render dashboard (secret) | Private; never published (ADR-009). Empty = a random admin password nobody knows. Must differ from `DEMO_PASSWORD` |
@@ -78,7 +78,7 @@ Deploy → Restart*. Flyway recreates the schema and the seeder fills it again.
 | Symptom | Likely cause | What to do |
 |---|---|---|
 | First page takes ~1 min | The service was asleep (UptimeRobot monitor paused or failing) | Check the monitor; Render free sleeps after 15 min without traffic |
-| Deploy fails at "health check" | App didn't start: wrong `DATABASE_URL`, database unreachable | Logs: Flyway / connection errors. URL must start with `jdbc:postgresql://` and end with `?sslmode=require` |
+| Deploy fails at "health check" | App didn't start: wrong `DATABASE_URL`, database unreachable | Logs: Flyway / connection errors. URL must start with `jdbc:postgresql://` and end with `?sslmode=verify-full&sslfactory=org.postgresql.ssl.DefaultJavaSSLFactory`. "doesn't check its certificate" in the log = `sslmode` is not `verify-full` |
 | Sign-in with the banner password fails | Value has trailing spaces, or a deploy is still starting | Re-enter `DEMO_PASSWORD`, redeploy; wait for `Demo seed done` |
 | Errors after ~3 weeks of the month | Neon's 100 CU-hours used up (the database is suspended until the next month) | Neon → *Usage*. Something is querying all the time: check nobody points a monitor at `/actuator/health` or `/readiness` |
 | `OutOfMemoryError` in logs | A much bigger load than the demo's | Restart; the demo is sized for 512 MB (ReportMemoryTest). A paid instance is the real fix |

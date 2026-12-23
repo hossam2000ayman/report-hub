@@ -21,7 +21,9 @@ services:
       - key: JAVA_TOOL_OPTIONS
         # 384 MB heap of 512 MB (what ReportMemoryTest proved); the serial collector suits one small CPU
         value: -XX:MaxRAMPercentage=75 -XX:+UseSerialGC
-      - key: DATABASE_URL # jdbc:postgresql://<neon direct host>/<db>?sslmode=require
+      # jdbc:postgresql://<neon direct host>/<db>?sslmode=verify-full&sslfactory=org.postgresql.ssl.DefaultJavaSSLFactory
+      # verify-full checks Neon's certificate; start-up refuses anything weaker (DatabaseTlsGuard)
+      - key: DATABASE_URL
         sync: false
       - key: DATABASE_USER
         sync: false

@@ -40,6 +40,8 @@ Checked before the first deploy (Render free: 0.1 CPU, 512 MB, sleeps after 15 m
   Render starts a sleeping service our code isn't running yet, so it couldn't show one anyway.
 - **Smaller demo seed:** 24 readings a day (~48 MB) instead of 96 (~160 MB): ~70 s on Render's CPU.
 - **Serial GC** (`-XX:+UseSerialGC`) for one small CPU and a 384 MB heap.
+- **TLS to Neon with certificate check:** `sslmode=verify-full` with the JVM's CA list; Neon's pasted
+  `sslmode=require` would encrypt but trust any certificate, so `DatabaseTlsGuard` refuses it at start-up.
 - **Deploys only after CI passes** (`autoDeployTrigger: checksPass` in `render.yaml`); secrets only in Render.
 - Measured with the same limits locally (512 MB, 0.1 CPU): up in ~2.5 min, peak ~350 MB, E2E 6/6.
 - Operations: `docs/runbook.md`.
