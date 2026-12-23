@@ -453,6 +453,47 @@ class SpreadsheetReaderTest {
     }
 
     @Test
+    void BR02_rowNumbersMustIncrease() throws Exception {
+        byte[] plain = TestSpreadsheets.xlsx(List.of(List.of("Date")));
+        String cell = "<c t=\"inlineStr\"><is><t>v</t></is></c>";
+        String repeated = "<row r=\"2\">" + cell + "</row><row r=\"2\">" + cell + "</row>";
+        assertThat(refusal("dup.xlsx", TestSpreadsheets.withSheetData(plain, repeated)))
+                .isEqualTo(Reason.DAMAGED);
+        String backwards = "<row r=\"5\">" + cell + "</row><row r=\"3\">" + cell + "</row>";
+        assertThat(refusal("back.xlsx", TestSpreadsheets.withSheetData(plain, backwards)))
+                .isEqualTo(Reason.DAMAGED);
+        assertThat(
+                        refusal(
+                                "zero.xlsx",
+                                TestSpreadsheets.withSheetData(
+                                        plain, "<row r=\"0\">" + cell + "</row>")))
+                .isEqualTo(Reason.DAMAGED);
+    }
+
+    @Test
+    void BR02_errorsFromTheSinkPassThroughBothReaders() throws Exception {
+        Map<String, byte[]> files =
+                Map.of(
+                        "p.xlsx",
+                        TestSpreadsheets.xlsx(List.of(List.of("A"))),
+                        "p.csv",
+                        TestSpreadsheets.csv("A\n"));
+        for (var entry : files.entrySet()) {
+            Path path = file(entry.getKey(), entry.getValue());
+            assertThatThrownBy(() ->
+                            reader.read(
+                                    path,
+                                    reader.detect(path, entry.getKey()),
+                                    (n, c) -> {
+                                        throw new IllegalStateException("stop: time budget");
+                                    }))
+                    .as(entry.getKey())
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessage("stop: time budget");
+        }
+    }
+
+    @Test
     void columnReferencesBecomePositions() {
         assertThat(XlsxRowReader.columnIndex("A1")).isZero();
         assertThat(XlsxRowReader.columnIndex("Z9")).isEqualTo(25);

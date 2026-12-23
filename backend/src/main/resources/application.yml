@@ -10,6 +10,9 @@ spring:
     hikari:
       data-source-properties:
         reWriteBatchedInserts: true # one multi-row insert per JDBC batch (upload rows, spec F4 §6)
+        # PostgreSQL error details can quote a failing row; keep them out of exceptions and logs
+        # (never log uploaded cell values, CLAUDE.md)
+        logServerErrorDetail: false
   jpa:
     open-in-view: false # no lazy loading in controllers; transactions end in the application layer
     hibernate:
@@ -51,6 +54,7 @@ reporthub:
   uploads:
     max-concurrent-checks: 2 # files checked at once (memory budget, threat model DoS)
     busy-wait: 30s # then 503 SERVER_BUSY
+    check-time-limit: 60s # both passes of one file; then 413 TOO_MUCH_DATA (a valid 10 MB file needs ~5 s)
   bootstrap:
     admin-email: ${ADMIN_EMAIL:}
     admin-initial-password: ${ADMIN_INITIAL_PASSWORD:}

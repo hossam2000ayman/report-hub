@@ -31,6 +31,7 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.YearMonth;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
@@ -41,6 +42,7 @@ import java.util.Optional;
 import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -69,6 +71,7 @@ public class UploadService {
     private final UploadGate gate;
     private final Clock clock;
     private final TransactionTemplate tx;
+    private final Duration checkTimeLimit;
 
     public UploadService(
             SiteQueries sites,
@@ -81,7 +84,8 @@ public class UploadService {
             AuditService audit,
             UploadGate gate,
             Clock clock,
-            PlatformTransactionManager transactions) {
+            PlatformTransactionManager transactions,
+            @Value("${reporthub.uploads.check-time-limit:60s}") Duration checkTimeLimit) {
         this.sites = sites;
         this.company = company;
         this.templates = templates;
@@ -93,6 +97,7 @@ public class UploadService {
         this.gate = gate;
         this.clock = clock;
         this.tx = new TransactionTemplate(transactions);
+        this.checkTimeLimit = checkTimeLimit;
     }
 
     /** The form fields as sent (contract {@code createUpload}); checked here, in order. */
@@ -136,13 +141,15 @@ public class UploadService {
         }
 
         String fileName = UploadFileName.clean(file.originalName());
-        try (UploadGate.Permit permit = gate.enter()) {
+        CheckDeadline deadline = CheckDeadline.in(checkTimeLimit);
+        try (UploadGate.Permit permit = gate.enter(user.id())) {
             Path temp = Files.createTempFile("reporthub-upload-", ".tmp"); // owner-only on POSIX
             try {
                 file.copyTo(temp);
                 // 9. file type; 10. pass 1: headers, then rows, no database
                 Format format = reader.detect(temp, fileName);
-                UploadReport first = validate(temp, format, template.columns(), month, null);
+                UploadReport first =
+                        validate(temp, format, template.columns(), month, null, deadline);
                 if (!first.valid()) {
                     throw rejected(first, siteId, templateId, month);
                 }
@@ -156,12 +163,20 @@ public class UploadService {
                                 fileName,
                                 file.size(),
                                 format);
-                return tx.execute(status -> store(target, temp, first));
+                return tx.execute(status -> store(target, temp, first, deadline));
             } finally {
                 Files.deleteIfExists(temp);
             }
         } catch (UnreadableFileException e) {
             throw unreadable(e);
+        } catch (CheckDeadline.Exceeded e) {
+            log.info(
+                    "Upload stopped: checking took longer than {} (site {}, template {})",
+                    checkTimeLimit,
+                    siteId,
+                    templateId);
+            throw unreadable(
+                    new UnreadableFileException(UnreadableFileException.Reason.TOO_MUCH_DATA));
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
@@ -176,10 +191,16 @@ public class UploadService {
             long fileSize,
             Format format) {}
 
-    private Accepted store(Target t, Path file, UploadReport first) {
+    private Accepted store(Target t, Path file, UploadReport first, CheckDeadline deadline) {
         Template locked =
                 locks.lockForUpload(t.templateId()); // BR-11; serialises same-template uploads
-        sites.requireActive(t.siteId()); // it may have been deactivated while pass 1 ran
+        // re-checked under the lock: the site may have been deactivated, or the template unassigned
+        // (template updates take the same lock), while pass 1 ran
+        sites.requireActive(t.siteId());
+        if (!locked.siteIds().contains(t.siteId())) {
+            throw new ApiException(
+                    ErrorCode.TEMPLATE_NOT_ASSIGNED, "This template isn't assigned to this site.");
+        }
         Optional<Upload> previous = uploads.findActive(t.siteId(), t.templateId(), t.month());
         int version = uploads.nextVersion(t.siteId(), t.templateId(), t.month());
         previous.ifPresent(p -> uploads.supersede(p.id()));
@@ -198,7 +219,8 @@ public class UploadService {
         // validated again against the locked definition: the columns may have changed after pass 1
         UploadReport second;
         try {
-            second = validate(file, t.format(), locked.columns(), t.month(), created.id());
+            second =
+                    validate(file, t.format(), locked.columns(), t.month(), created.id(), deadline);
         } catch (UnreadableFileException e) {
             throw unreadable(e);
         }
@@ -258,7 +280,12 @@ public class UploadService {
      * come (pass 2); without it nothing is kept (pass 1). Memory stays flat either way.
      */
     private UploadReport validate(
-            Path file, Format format, List<TemplateColumn> columns, YearMonth month, Long uploadId)
+            Path file,
+            Format format,
+            List<TemplateColumn> columns,
+            YearMonth month,
+            Long uploadId,
+            CheckDeadline deadline)
             throws UnreadableFileException {
         UploadValidator validator = new UploadValidator(columns, month, format);
         List<ParsedRow> batch = new ArrayList<>(uploadId == null ? 0 : BATCH);
@@ -266,6 +293,7 @@ public class UploadService {
                 file,
                 format,
                 (rowNo, cells) -> {
+                    deadline.check(); // a row holds at most 1,024 cells: per row bounds the work
                     Optional<ParsedRow> row = validator.accept(rowNo, cells);
                     if (uploadId != null && row.isPresent()) {
                         batch.add(row.get());

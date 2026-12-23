@@ -419,7 +419,14 @@ final class XlsxRowReader {
                         throw new Limit(Reason.DAMAGED); // more rows than Excel itself allows
                     }
                     Integer r = integer(attrs.getValue("r"));
-                    rowNo = r != null ? r : rowNo + 1; // "r" is optional; then rows are consecutive
+                    int next =
+                            r != null ? r : rowNo + 1; // "r" is optional; then rows are consecutive
+                    if (next <= rowNo) {
+                        // Excel writes rows in order, each once; a repeat would also collide in
+                        // storage
+                        throw new Limit(Reason.DAMAGED);
+                    }
+                    rowNo = next;
                     cells.clear();
                     column = -1;
                 }
