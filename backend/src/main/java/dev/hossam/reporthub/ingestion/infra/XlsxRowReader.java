@@ -6,7 +6,13 @@ import dev.hossam.reporthub.ingestion.domain.UnreadableFileException;
 import dev.hossam.reporthub.ingestion.domain.UnreadableFileException.Reason;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.PushbackReader;
+import java.io.Reader;
 import java.io.UncheckedIOException;
+import java.nio.charset.CharacterCodingException;
+import java.nio.charset.CodingErrorAction;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
@@ -100,6 +106,9 @@ final class XlsxRowReader {
             if (exceeded(e) != null) {
                 throw new UnreadableFileException(exceeded(e));
             }
+            if (e instanceof CharacterCodingException) {
+                throw new UnreadableFileException(Reason.DAMAGED); // a part that isn't UTF-8
+            }
             if (isZipBomb(e)) {
                 throw new UnreadableFileException(Reason.TOO_MUCH_DATA);
             }
@@ -175,7 +184,30 @@ final class XlsxRowReader {
             throw new IllegalStateException("No secure XML parser available", e);
         }
         parser.setContentHandler(handler);
-        parser.parse(new InputSource(new ReaderLimits.XmlTagLimit(xml)));
+        // Excel writes every part as UTF-8. Decoding it ourselves, strictly, means the parser gets
+        // characters, can't switch to another encoding the part claims (e.g. UTF-16), and sees
+        // exactly what the tag limit counted. Anything that isn't valid UTF-8 is refused.
+        Reader text =
+                new InputStreamReader(
+                        xml,
+                        StandardCharsets.UTF_8
+                                .newDecoder()
+                                .onMalformedInput(CodingErrorAction.REPORT)
+                                .onUnmappableCharacter(CodingErrorAction.REPORT));
+        InputSource source = new InputSource(new ReaderLimits.XmlTagLimit(withoutBom(text)));
+        parser.parse(source);
+    }
+
+    /**
+     * A UTF-8 byte order mark decodes to U+FEFF, which isn't allowed before the XML declaration.
+     */
+    private static Reader withoutBom(Reader text) throws IOException {
+        PushbackReader in = new PushbackReader(text, 1);
+        int first = in.read();
+        if (first >= 0 && first != '\uFEFF') {
+            in.unread(first);
+        }
+        return in;
     }
 
     private static String name(String localName, String qName) {

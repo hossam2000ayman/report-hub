@@ -159,6 +159,24 @@ public final class TestSpreadsheets {
         return rewriteZip(xlsx, "xl/worksheets/sheet1.xml", text -> sheet);
     }
 
+    /** The workbook with its first sheet part replaced by these exact bytes (any encoding). */
+    public static byte[] withSheetBytes(byte[] xlsx, byte[] sheet) {
+        try (ZipInputStream in = new ZipInputStream(new ByteArrayInputStream(xlsx))) {
+            ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+            try (ZipOutputStream out = new ZipOutputStream(bytes)) {
+                for (ZipEntry entry; (entry = in.getNextEntry()) != null; ) {
+                    byte[] content = in.readAllBytes();
+                    out.putNextEntry(new ZipEntry(entry.getName()));
+                    out.write(entry.getName().equals("xl/worksheets/sheet1.xml") ? sheet : content);
+                    out.closeEntry();
+                }
+            }
+            return bytes.toByteArray();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
     /** A PDF renamed to .xlsx or .csv. */
     public static byte[] pdf() {
         byte[] bytes = new byte[2048];
