@@ -154,7 +154,7 @@ Feature: User administration (US-01, US-16)
 | NFR-04 password hashing | `BCryptPasswordEncoder` (strength 10, Spring default) in `identity.infra`; plain passwords never logged, never stored, never returned. |
 | US-02 8-hour session | Absolute limit: login time saved in the session; a small filter ends sessions older than 8 h. Spring Session idle timeout also 8 h so old rows get cleaned (decision D-4). |
 | Session fixation | New session id on sign-in (`changeSessionId`), via Spring Security's session strategy. |
-| Temporary password | `app_user.must_change_password`; a filter returns 403 `PASSWORD_CHANGE_REQUIRED` for everything except `GET /api/me`, `PUT /api/me/password`, `POST /api/auth/logout`. |
+| Temporary password | `app_user.must_change_password`; a filter returns 403 `PASSWORD_CHANGE_REQUIRED` for every `/api` call except `GET /api/me`, `PUT /api/me/password`, `POST /api/auth/logout` and `POST /api/auth/login` (signing in again; added in F1.2). |
 | Login rate limit (threat model) | In-memory counter per (email, client IP): 5 failures in 15 min → 429 for 15 min. Client IP from `X-Forwarded-For` only via `server.forward-headers-strategy=framework` (Render proxy). Resets on restart (acceptable for 1.0). No new dependency. |
 | No self-lockout (new) | `UserAdminService`: an admin can't change their own `role` or `active` → 409 `SELF_CHANGE_NOT_ALLOWED`. Because nobody can demote themselves, the last admin can never be removed. |
 | Email unique, case-insensitive | Lower-cased in the domain + `unique` + `check (email = lower(email))` in V1. |

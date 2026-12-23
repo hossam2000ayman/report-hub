@@ -37,6 +37,12 @@ public record User(
         return new User(null, email, passwordHash, displayName, role, true, true, siteIds, now);
     }
 
+    /** The user chose their own password: the temporary-password lock is lifted. */
+    public User withNewPassword(String newPasswordHash) {
+        return new User(
+                id, email, newPasswordHash, displayName, role, active, false, siteIds, createdAt);
+    }
+
     /** Keeps the hash out of logs and exception messages. */
     @Override
     public String toString() {
