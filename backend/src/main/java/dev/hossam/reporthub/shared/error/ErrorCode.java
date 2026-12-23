@@ -23,6 +23,8 @@ public enum ErrorCode {
     TEMPLATE_NOT_ASSIGNED(HttpStatus.CONFLICT, "Template not assigned to this site"),
     SELF_CHANGE_NOT_ALLOWED(HttpStatus.CONFLICT, "You can't change your own role or status"),
     FILE_TOO_LARGE(HttpStatus.CONTENT_TOO_LARGE, "File is too large"),
+    /** A non-upload request body over 1 MB (security review H1, threat model DoS). */
+    REQUEST_TOO_LARGE(HttpStatus.CONTENT_TOO_LARGE, "Request body is too large"),
     UNSUPPORTED_FILE_TYPE(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "Unsupported file type"),
     UPLOAD_VALIDATION_FAILED(HttpStatus.UNPROCESSABLE_CONTENT, "Upload validation failed"),
     TOO_MANY_ATTEMPTS(HttpStatus.TOO_MANY_REQUESTS, "Too many attempts"),
