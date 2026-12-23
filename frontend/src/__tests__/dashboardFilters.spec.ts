@@ -55,6 +55,18 @@ describe('dashboard filters in the URL (spec F5 §4)', () => {
     )
   })
 
+  it('US10_defaultTemplateHasOneOfTheUsersSites', () => {
+    const templates = [
+      { id: 10, siteIds: [] }, // the viewer has none of its sites
+      { id: 20, siteIds: [3] },
+    ]
+
+    expect(
+      resolveFilters({ siteIds: [] }, { templates, currentMonth: '2026-11', lastTemplateId: null })
+        ?.templateId,
+    ).toBe(20)
+  })
+
   it('US10_urlPeriodIsKeptWhenValid', () => {
     const ctx = { templates: TEMPLATES, currentMonth: '2026-11', lastTemplateId: null }
 

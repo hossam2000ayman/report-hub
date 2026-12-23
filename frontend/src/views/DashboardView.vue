@@ -8,6 +8,7 @@ import MultiSelect from 'primevue/multiselect'
 import Select from 'primevue/select'
 import Skeleton from 'primevue/skeleton'
 import SeverityTag from '@/components/SeverityTag.vue'
+import KpiCharts from '@/components/dashboard/KpiCharts.vue'
 import { dashboardApi, type Dashboard } from '@/api/dashboard'
 import { companyApi, sitesAdminApi, type Site } from '@/api/sites'
 import { templatesApi, type TemplateSummary } from '@/api/templates'
@@ -63,6 +64,9 @@ const siteById = computed(() => new Map(sites.value.map((s) => [s.id, s])))
 function siteLabel(id: number): string {
   const site = siteById.value.get(id)
   return site ? `${site.code} · ${name(site.nameEn, site.nameAr)}` : `#${id}`
+}
+function siteCode(id: number): string {
+  return siteById.value.get(id)?.code ?? `#${id}`
 }
 const kpiById = computed(() => new Map((data.value?.kpis ?? []).map((k) => [k.kpiId, k])))
 
@@ -272,6 +276,17 @@ const missingSites = computed(() => data.value?.missing?.siteIds.map(siteLabel) 
       </article>
     </div>
 
+    <KpiCharts
+      v-if="data && filters"
+      :data="data"
+      :from="filters.from"
+      :to="filters.to"
+      :kpi-id="filters.kpiId"
+      :site-name="siteLabel"
+      :site-code="siteCode"
+      @update:kpi-id="(id: number) => change({ kpiId: id })"
+    />
+
     <div v-if="data" class="grid gap-4 lg:grid-cols-2">
       <!-- alerts (US-14) -->
       <section class="rounded-border border border-surface bg-surface-0 p-4" data-test="alerts">
@@ -301,7 +316,7 @@ const missingSites = computed(() => data.value?.missing?.siteIds.map(siteLabel) 
                 : alert.kpiCode
             }}</bdi>
             <span dir="ltr" class="text-muted-color">{{ alert.month }}</span>
-            <span dir="ltr" class="font-medium">{{
+            <span dir="ltr" class="font-medium ms-auto">{{
               formatValue(alert.value, kpiById.get(alert.kpiId)?.unit, locale)
             }}</span>
           </li>

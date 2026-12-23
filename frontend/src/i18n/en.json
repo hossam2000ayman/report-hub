@@ -55,7 +55,8 @@
     "loading": "Loading the dashboard…",
     "thresholdWarning": "Warning",
     "thresholdCritical": "Critical",
-    "exportPdf": "Export PDF"
+    "exportPdf": "Export PDF",
+    "table": "Show as a table"
   },
   "severity": {
     "OK": "OK",
