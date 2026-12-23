@@ -176,8 +176,17 @@ class DemoModeTests {
                 .isEqualTo(401);
         assertThat(new ApiClient(port).signIn("old-admin@demo.test", "brand-new-secret-1").status())
                 .isEqualTo(200);
+        ApiClient signedInAdmin = new ApiClient(port);
+        assertThat(signedInAdmin.signIn("old-admin@demo.test", "brand-new-secret-1").status())
+                .isEqualTo(200);
         assertThat(accounts.alignPassword("old-admin@demo.test", "brand-new-secret-1"))
-                .isFalse(); // already right: nothing changes, nobody is signed out
+                .isFalse(); // already right: the password stays...
+        assertThat(signedInAdmin.get("/api/me").status())
+                .isEqualTo(401); // ...but its sessions still end (a cleanup missed earlier)
+        org.assertj.core.api.Assertions.assertThatThrownBy(
+                        () -> accounts.alignPassword("old-admin@demo.test", "short"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageNotContaining("short");
         // no secret configured: a random password nobody knows
         assertThat(accounts.alignPassword("old-admin@demo.test", null)).isTrue();
         assertThat(new ApiClient(port).signIn("old-admin@demo.test", "brand-new-secret-1").status())

@@ -48,22 +48,32 @@ public class DemoAccounts {
     /**
      * Security review (H3): makes the account's password match the configuration, whatever it was
      * before (e.g. a demo seeded when the admin still shared the public password). {@code wanted}
-     * null = a fresh random password nobody knows. Sessions end after commit when it changes.
+     * null = a fresh random password nobody knows. The account's sessions end after commit every
+     * time (a start-up), whether or not the password changed.
      *
      * @return true if the password was changed
      */
     @Transactional
     public boolean alignPassword(String email, String wanted) {
+        if (wanted != null) {
+            PasswordPolicy.check(wanted)
+                    .ifPresent(v -> {
+                        throw new IllegalArgumentException(
+                                "The demo admin password breaks the policy: " + v);
+                    });
+        }
         var user = users.findByEmail(EmailAddress.of(email));
         if (user.isEmpty()) {
             return false;
         }
+        // always, even when nothing changes: a cleanup that didn't run last time (a crash
+        // between commit and after-commit) is done now (security review H3)
+        SessionEnding.afterCommit(sessions, user.get().id());
         if (wanted != null && passwordEncoder.matches(wanted, user.get().passwordHash())) {
             return false;
         }
         String password = wanted != null ? wanted : randomPassword();
         users.save(user.get().withNewPassword(passwordEncoder.encode(password)));
-        SessionEnding.afterCommit(sessions, user.get().id());
         audit.record(
                 null, "USER_PASSWORD_RESET", "USER", user.get().id(), Map.of("source", "demo"));
         return true;
