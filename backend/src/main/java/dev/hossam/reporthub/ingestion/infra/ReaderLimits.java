@@ -27,6 +27,11 @@ final class ReaderLimits {
      */
     static final int MAX_XML_TAG_BYTES = 64 * 1024;
 
+    /**
+     * The XML declaration, e.g. {@code <?xml version="1.0" encoding="UTF-8" standalone="yes"?>}.
+     */
+    static final int MAX_XML_DECLARATION = 256;
+
     private ReaderLimits() {}
 
     /** A limit was hit; carries the reason the user is told. */
@@ -48,22 +53,23 @@ final class ReaderLimits {
      * Refuses an XML tag longer than {@link #MAX_XML_TAG_BYTES} characters. It reads the very
      * characters the parser reads (both see one strictly decoded UTF-8 stream, see {@code
      * XlsxRowReader}), so the two can't disagree about where a tag ends. A {@code >} inside a
-     * quoted attribute value doesn't end the tag (legal XML), so quotes are tracked in element
-     * tags. Excel never writes comments, CDATA or DTDs, and a parser buffers each of them whole, so
-     * any {@code <!} is refused outright; a processing instruction ({@code <?...?>}) ends only at
-     * {@code ?>}.
+     * quoted attribute value doesn't end a tag (legal XML), so quotes are tracked. Excel never
+     * writes comments, CDATA, DTDs or processing instructions, and a parser buffers each of them
+     * whole: any {@code <!} is refused, and {@code <?} only as the XML declaration at the very
+     * start of a part, at most {@link #MAX_XML_DECLARATION} characters.
      */
     static final class XmlTagLimit extends FilterReader {
         private enum State {
             TEXT,
             OPENED, // just after '<'
             ELEMENT,
-            INSTRUCTION
+            DECLARATION
         }
 
         private State state = State.TEXT;
-        private char quote; // 0, or the quote character an attribute value is open with
+        private char quote; // 0, or the quote character a value is open with
         private boolean afterQuestionMark;
+        private boolean anyTagSeen;
         private int tagChars;
 
         XmlTagLimit(Reader in) {
@@ -89,51 +95,63 @@ final class ReaderLimits {
         }
 
         private void see(char c) throws Exceeded {
-            if (state == State.TEXT) {
-                if (c == '<') {
-                    state = State.OPENED;
-                    quote = 0;
-                    afterQuestionMark = false;
-                    tagChars = 0;
-                }
-                return;
-            }
-            if (++tagChars > MAX_XML_TAG_BYTES) {
-                throw new Exceeded(Reason.TOO_MUCH_DATA);
-            }
             switch (state) {
+                case TEXT -> {
+                    if (c == '<') {
+                        state = State.OPENED;
+                        quote = 0;
+                        afterQuestionMark = false;
+                        tagChars = 0;
+                    }
+                }
                 case OPENED -> {
+                    count(MAX_XML_TAG_BYTES, Reason.TOO_MUCH_DATA);
+                    boolean first = !anyTagSeen;
+                    anyTagSeen = true;
                     if (c == '!') {
                         throw new Exceeded(Reason.DAMAGED); // comment, CDATA or DTD: not from Excel
-                    }
-                    if (c == '?') {
-                        state = State.INSTRUCTION;
+                    } else if (c == '?') {
+                        if (!first) {
+                            throw new Exceeded(Reason.DAMAGED); // only the XML declaration
+                        }
+                        state = State.DECLARATION;
                     } else {
                         state = State.ELEMENT;
-                        element(c);
+                        quoted(c);
                     }
                 }
-                case ELEMENT -> element(c);
-                case INSTRUCTION -> {
-                    if (afterQuestionMark && c == '>') {
-                        state = State.TEXT;
-                    }
-                    afterQuestionMark = c == '?';
+                case ELEMENT -> {
+                    count(MAX_XML_TAG_BYTES, Reason.TOO_MUCH_DATA);
+                    quoted(c);
                 }
-                case TEXT -> throw new AssertionError("handled above");
+                case DECLARATION -> {
+                    count(MAX_XML_DECLARATION, Reason.DAMAGED);
+                    quoted(c); // its values are quoted: "?>" inside quotes doesn't end it
+                }
             }
         }
 
-        private void element(char c) {
+        private void count(int max, Reason reason) throws Exceeded {
+            if (++tagChars > max) {
+                throw new Exceeded(reason);
+            }
+        }
+
+        /** Element or declaration content: track quotes, end at ">" ("?>") outside them. */
+        private void quoted(char c) {
             if (quote != 0) {
                 if (c == quote) {
                     quote = 0;
                 }
-            } else if (c == '"' || c == '\'') {
+                afterQuestionMark = false;
+                return;
+            }
+            if (c == '"' || c == '\'') {
                 quote = c;
-            } else if (c == '>') {
+            } else if (c == '>' && (state == State.ELEMENT || afterQuestionMark)) {
                 state = State.TEXT;
             }
+            afterQuestionMark = c == '?';
         }
     }
 
