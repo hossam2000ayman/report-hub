@@ -34,6 +34,18 @@ const router = createRouter({
       component: () => import('@/views/TemplatesView.vue'),
     },
     {
+      path: '/templates/new',
+      name: 'template-new',
+      component: () => import('@/views/TemplateEditorView.vue'),
+      meta: { roles: ['ADMIN'] },
+    },
+    {
+      path: '/templates/:id(\\d+)/edit',
+      name: 'template-edit',
+      component: () => import('@/views/TemplateEditorView.vue'),
+      meta: { roles: ['ADMIN'] },
+    },
+    {
       path: '/sites',
       name: 'sites',
       component: () => import('@/views/SitesView.vue'),

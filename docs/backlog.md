@@ -50,7 +50,7 @@
 | F3.1a | Migration V5; template domain (columns, KPIs, row limits, assigned sites) + definition validation + column-lock diff; unit tests (spec D-10) | 3 | | 🔍 in review: V5 + template domain rules |
 | F3.1b | Templates API; column lock `TEMPLATE_LOCKED` (BR-11) with row lock; `TemplateKpisChanged` event; audit | 3 | | 🔍 in review: templates API, lock, event, audit |
 | F3.2 | Download empty Excel template, AR/EN headers (US-05), streaming writer (SXSSF) | 3 | | 🔍 in review: empty Excel template (POI 6.0.1) |
-| F3.3 | Frontend: S-04 templates list + editor (columns, KPIs, sites), locked state | 7 | | ☐ |
+| F3.3 | Frontend: S-04 templates list + editor (columns, KPIs, sites), locked state | 7 | | 🔍 in review: F3.3a list + downloads, F3.3b editor |
 
 ## F4 — Upload & validation (US-06…US-08 · BR-01…BR-04, BR-08, BR-10) — **risk #1** · spec: `docs/specs/F4-upload-and-validation.md`
 

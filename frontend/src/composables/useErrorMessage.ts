@@ -32,6 +32,11 @@ export function useErrorMessage() {
     if (!fieldError) {
       return undefined
     }
+    // A field may have its own wording for a shared code (e.g. TOO_LONG for passwords counts bytes).
+    const specific = `fieldErrors.byField.${field}.${fieldError.code}`
+    if (/^\w+$/.test(field) && te(specific)) {
+      return t(specific)
+    }
     const key = `fieldErrors.${fieldError.code}`
     return te(key) ? t(key) : fieldError.message
   }
