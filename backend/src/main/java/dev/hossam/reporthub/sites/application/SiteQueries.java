@@ -55,6 +55,25 @@ public class SiteQueries {
     }
 
     /**
+     * BR-05 for other modules (dashboard F5, report F6): the ids of every site the user may see.
+     * ADMIN: all sites, active or not (deactivated sites keep their history, BR-08); others: their
+     * assigned sites.
+     */
+    public Set<Long> visibleIds(SignedInUser user) {
+        if (Roles.ADMIN.equals(user.roleName())) {
+            Set<Long> all = new LinkedHashSet<>();
+            sites.findAll(null).forEach(s -> all.add(s.id()));
+            return all;
+        }
+        return Set.copyOf(user.siteIds());
+    }
+
+    /** Which of the given ids are existing, active sites (BR-13: only those can be "missing"). */
+    public Set<Long> activeAmong(Collection<Long> ids) {
+        return ids.isEmpty() ? Set.of() : sites.activeIdsAmong(ids);
+    }
+
+    /**
      * The ids that are not existing, active sites, in the order given (empty = all fine). Used to
      * refuse assigning a user to a missing or deactivated site.
      */

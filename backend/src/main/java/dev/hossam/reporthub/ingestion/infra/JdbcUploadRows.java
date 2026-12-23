@@ -2,10 +2,13 @@ package dev.hossam.reporthub.ingestion.infra;
 
 import dev.hossam.reporthub.analytics.application.UploadRef;
 import dev.hossam.reporthub.analytics.application.UploadRows;
+import java.sql.Date;
 import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Consumer;
 import javax.sql.DataSource;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -40,6 +43,18 @@ class JdbcUploadRows implements UploadRows {
                                 rs.getLong("site_id"),
                                 YearMonth.from(rs.getDate("period_month").toLocalDate())),
                 templateId);
+    }
+
+    @Override
+    public Set<Long> sitesWithActiveUpload(long templateId, YearMonth month) {
+        // ux_upload_active (site, template, month) where ACTIVE answers this from the index
+        return new HashSet<>(
+                jdbc.queryForList(
+                        "select site_id from upload where template_id = ? and period_month = ?"
+                                + " and status = 'ACTIVE'",
+                        Long.class,
+                        templateId,
+                        Date.valueOf(month.atDay(1))));
     }
 
     @Override

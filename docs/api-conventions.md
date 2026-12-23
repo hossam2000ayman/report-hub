@@ -88,6 +88,12 @@ and the hint "save as CSV UTF-8".
 `STRICT_OOXML` · `DAMAGED` · `BAD_ENCODING` (CSV not UTF-8) · `TOO_MANY_COLUMNS` (values in more than 1,024 columns) ·
 `TOO_MUCH_DATA` (413: the file unpacks to too much). `detail` holds an English hint; the SPA translates `reason`.
 
+### Dashboard and report filter codes (400 `VALIDATION_FAILED`, spec F5 §2)
+`templateId`: `REQUIRED` · `from`, `to`: `REQUIRED`, `INVALID` (not `YYYY-MM`) · `from`: `FROM_AFTER_TO` · `to`:
+`PERIOD_TOO_LONG` (more than 36 months, D-3), `FUTURE_MONTH` (after the current month in the company time zone) ·
+`siteIds`: `TOO_MANY` (more than 1,000), `UNKNOWN_ID` (admin only; a non-admin asking for a site that isn't theirs,
+or an unknown one, gets 403 `SITE_NOT_ASSIGNED`, so ids can't be probed).
+
 ### Upload form field codes (400 `VALIDATION_FAILED`)
 `siteId`, `templateId`: `REQUIRED`, `INVALID` · `month`: `REQUIRED`, `INVALID` (not `YYYY-MM`), `FUTURE_MONTH`
 (after the current month in the company time zone, spec F4 D-6) · `file`: `REQUIRED`.

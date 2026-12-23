@@ -646,15 +646,19 @@ export interface components {
             nameEn: string;
             nameAr: string;
             unit?: string;
-            /** @description Across the chosen sites and period; null if no data */
-            value?: number | null;
+            /** @description Across the chosen sites and period, rolled up exactly (spec F5 D-1); null if no data */
+            value: number | null;
             severity: components["schemas"]["Severity"];
+            /** @description The KPI's limits, for threshold lines on the charts; null if none */
+            threshold: components["schemas"]["ThresholdInput"] | null;
         };
         TrendPoint: {
             /** Format: int64 */
             kpiId: number;
             month: components["schemas"]["Month"];
+            /** @description All chosen sites in this month; months without data have no point */
             value: number;
+            severity: components["schemas"]["Severity"];
         };
         SiteValue: {
             /** Format: int64 */
@@ -677,14 +681,23 @@ export interface components {
         };
         Dashboard: {
             kpis: components["schemas"]["KpiCard"][];
+            /** @description Per KPI, months in order */
             trend: components["schemas"]["TrendPoint"][];
+            /** @description Per KPI, one entry per site with data in the period */
             bySite: components["schemas"]["SiteValue"][];
+            /** @description Newest month first, critical first; at most 200 (spec F5 D-4) */
             alerts: components["schemas"]["Alert"][];
-            /** @description Last complete month in the period and the assigned sites with no active upload (BR-13) */
-            missing: {
-                month: components["schemas"]["Month"];
-                siteIds: number[];
-            };
+            /**
+             * Format: int64
+             * @description All alerts in the period, also those not listed
+             */
+            totalAlerts: number;
+            /** @description Last complete month in the period and the active assigned sites with no active upload (BR-13); null when no month of the period is over yet */
+            missing: components["schemas"]["MissingUploads"] | null;
+        };
+        MissingUploads: {
+            month: components["schemas"]["Month"];
+            siteIds: number[];
         };
         ReportRequest: {
             /** Format: int64 */
@@ -1536,7 +1549,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Dashboard data */
+            /** @description Dashboard data, limited to the sites the user may see (BR-05) */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -1545,8 +1558,26 @@ export interface operations {
                     "application/json": components["schemas"]["Dashboard"];
                 };
             };
-            400: components["responses"]["ValidationFailed"];
-            403: components["responses"]["Forbidden"];
+            /** @description VALIDATION_FAILED; field codes templateId REQUIRED, from/to REQUIRED or INVALID, from FROM_AFTER_TO, to PERIOD_TOO_LONG (over 36 months) or FUTURE_MONTH, siteIds TOO_MANY (over 1,000) or UNKNOWN_ID (admin) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description SITE_NOT_ASSIGNED; a requested site isn't one of the user's (unknown ids get the same answer) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            404: components["responses"]["NotFound"];
         };
     };
     generateReport: {
