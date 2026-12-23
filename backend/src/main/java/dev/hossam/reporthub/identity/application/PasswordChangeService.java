@@ -22,12 +22,17 @@ public class PasswordChangeService {
     private final UserRepository users;
     private final PasswordEncoder passwordEncoder;
     private final UserSessions sessions;
+    private final List<AccountPolicy> policies;
 
     public PasswordChangeService(
-            UserRepository users, PasswordEncoder passwordEncoder, UserSessions sessions) {
+            UserRepository users,
+            PasswordEncoder passwordEncoder,
+            UserSessions sessions,
+            List<AccountPolicy> policies) {
         this.users = users;
         this.passwordEncoder = passwordEncoder;
         this.sessions = sessions;
+        this.policies = List.copyOf(policies); // none outside the demo
     }
 
     /**
@@ -37,6 +42,7 @@ public class PasswordChangeService {
     public User changeOwnPassword(
             long userId, String currentPassword, String newPassword, String currentSessionId) {
         User user = users.findById(userId).orElseThrow(); // signed in, so the user exists
+        policies.forEach(p -> p.beforeOwnPasswordChange(userId));
 
         // Over 72 bytes can't be the stored password (D-3), and BCrypt never sees it.
         boolean currentIsRight =

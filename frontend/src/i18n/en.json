@@ -3,6 +3,12 @@
     "title": "ReportHub",
     "tagline": "Monthly site reports, validated and ready."
   },
+  "demo": {
+    "title": "This is the ReportHub demo.",
+    "resets": "Try it with the demo accounts. Everything resets every night at {time} (Cairo).",
+    "signInAs": "Sign in as {role}",
+    "notice": "Demo: data resets every night at {time} (Cairo). Passwords and user accounts can't be changed here."
+  },
   "language": {
     "switchTo": "العربية"
   },
@@ -240,7 +246,8 @@
     "SERVER_BUSY": "Many files are being checked right now. Try again in a moment.",
     "UPLOAD_VALIDATION_FAILED": "Nothing was saved. Fix these errors and upload again.",
     "PERIOD_TOO_LONG": "Choose a period of 36 months or less.",
-    "REPORT_IN_PROGRESS": "A report is already being prepared. Try again in a few seconds."
+    "REPORT_IN_PROGRESS": "A report is already being prepared. Try again in a few seconds.",
+    "DEMO_RESTRICTED": "This isn't available in the demo."
   },
   "fieldErrors": {
     "byField": {

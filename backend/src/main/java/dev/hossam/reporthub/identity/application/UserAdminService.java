@@ -25,8 +25,6 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * Admin manages users (US-01, US-16). Each use case is one transaction together with its audit
@@ -42,6 +40,7 @@ public class UserAdminService {
     private final SiteQueries siteQueries;
     private final AuditService audit;
     private final Clock clock;
+    private final List<AccountPolicy> policies;
 
     public UserAdminService(
             UserRepository users,
@@ -49,13 +48,15 @@ public class UserAdminService {
             UserSessions sessions,
             SiteQueries siteQueries,
             AuditService audit,
-            Clock clock) {
+            Clock clock,
+            List<AccountPolicy> policies) {
         this.users = users;
         this.passwordEncoder = passwordEncoder;
         this.sessions = sessions;
         this.siteQueries = siteQueries;
         this.audit = audit;
         this.clock = clock;
+        this.policies = List.copyOf(policies); // none outside the demo
     }
 
     /** What an admin sends to create a user (contract {@code UserCreate}). */
@@ -89,6 +90,9 @@ public class UserAdminService {
 
     @Transactional
     public User create(long actorId, NewUser request) {
+        if (request.role() != null) {
+            policies.forEach(p -> p.beforeUserCreate(actorId, request.role().name()));
+        }
         List<FieldProblem> problems = new ArrayList<>();
         Optional<EmailAddress> email = parseEmail(request.email(), problems);
         PasswordPolicy.check(request.temporaryPassword())
@@ -127,6 +131,7 @@ public class UserAdminService {
 
     @Transactional
     public User update(long actorId, long userId, UserAccess request) {
+        policies.forEach(p -> p.beforeUserUpdate(actorId, userId));
         User current = findUser(userId);
         if (actorId == userId && (request.role() != current.role() || !request.active())) {
             throw new ApiException(
@@ -165,6 +170,7 @@ public class UserAdminService {
 
     @Transactional
     public void resetPassword(long actorId, long userId, String temporaryPassword) {
+        policies.forEach(p -> p.beforePasswordReset(actorId, userId));
         User current = findUser(userId);
         if (actorId == userId) {
             throw new ApiException(
@@ -216,13 +222,7 @@ public class UserAdminService {
      * a new sign-in always reads the new access.
      */
     private void endSessionsAfterCommit(long userId) {
-        TransactionSynchronizationManager.registerSynchronization(
-                new TransactionSynchronization() {
-                    @Override
-                    public void afterCommit() {
-                        sessions.endAllExcept(userId, null);
-                    }
-                });
+        SessionEnding.afterCommit(sessions, userId);
     }
 
     private static FieldProblem passwordProblem(String code) {

@@ -16,6 +16,8 @@ public enum ErrorCode {
     SITE_NOT_ASSIGNED(HttpStatus.FORBIDDEN, "Site not assigned to you"),
     CSRF_INVALID(HttpStatus.FORBIDDEN, "Missing or invalid CSRF token"),
     PASSWORD_CHANGE_REQUIRED(HttpStatus.FORBIDDEN, "Password change required"),
+    /** Not allowed on the public demo (NFR-06): passwords, user edits, new admins. */
+    DEMO_RESTRICTED(HttpStatus.FORBIDDEN, "Not available in the demo"),
     NOT_FOUND(HttpStatus.NOT_FOUND, "Not found"),
     DUPLICATE(HttpStatus.CONFLICT, "Already exists"),
     TEMPLATE_LOCKED(HttpStatus.CONFLICT, "Template columns are locked"),

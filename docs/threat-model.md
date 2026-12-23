@@ -38,9 +38,19 @@
 | **T**ampering (output) | **Formula injection**: a cell like `=HYPERLINK(...)` in exported Excel runs in the admin's Excel | Text values starting with `= + - @` are stored as text and escaped in any Excel export | F3, F4 |
 | **T**ampering (output) | HTML/script in a value appears in the PDF or dashboard | Vue escapes by default (no `v-html`); Thymeleaf escapes by default (`th:text`, never `th:utext`) | F5, F6 |
 
-## Demo-specific rules (NFR-06)
-- Demo users can't change passwords or create admins; data resets nightly from seed.
-- No real emails sent from the demo.
+## Demo-specific rules (NFR-06), built in H3
+- The public password (`DEMO_PASSWORD`, shown on the sign-in page) opens only the demo **uploader** and **viewer**.
+  The demo admin has its own secret (`DEMO_ADMIN_PASSWORD`, never shown; empty = a random password nobody knows),
+  so visitors of the public demo are never admins (security review H3).
+- `DemoAccountPolicy` (demo profile only), asked by the identity services with the bound values: no password change
+  or reset, no user edits, no new admins (403 `DEMO_RESTRICTED`). It replaced a URL/body filter that the security
+  review showed could be skipped by another spelling of the path or the JSON (H3).
+- At every start-up the demo admin's password is made to match the configuration (`DEMO_ADMIN_PASSWORD`, or a fresh
+  random one) and, if it changed, its sessions end after commit; start-up refuses `DEMO_ADMIN_PASSWORD == DEMO_PASSWORD`.
+  Rotate `DEMO_PASSWORD` when this is first deployed.
+- `DemoReset` (demo profile only, never local or prod): every night at 03:00 Cairo, all data is wiped and re-seeded;
+  sessions go too, so everyone is signed out. Audited as `DEMO_RESET`.
+- No real emails: the app has no mail library or mail code at all in 1.0.
 
 ## Top 3 risks to test first
 1. Site access (BR-05) on every endpoint → role-by-role integration tests.

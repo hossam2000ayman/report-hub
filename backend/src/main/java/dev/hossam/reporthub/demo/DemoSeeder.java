@@ -114,6 +114,20 @@ class DemoSeeder implements ApplicationRunner {
             Map<String, Long> warehouses,
             Map<String, Long> branches) {}
 
+    /** The company time zone (the reset runs and is shown in it). */
+    java.time.ZoneId zone() {
+        return company.zone();
+    }
+
+    /** The admin secret must not be the public password (security review H3). */
+    static void refuseSharedAdminPassword(DemoProperties properties) {
+        if (properties.hasAdminPassword()
+                && properties.adminPassword().equals(properties.password())) {
+            throw new IllegalStateException(
+                    "DEMO_ADMIN_PASSWORD must differ from DEMO_PASSWORD: the latter is public.");
+        }
+    }
+
     static void refuseProd(Environment environment) {
         if (environment.acceptsProfiles(Profiles.of("prod"))) {
             throw new IllegalStateException(
@@ -130,6 +144,13 @@ class DemoSeeder implements ApplicationRunner {
         if (!properties.hasPassword()) {
             log.warn("Demo seed skipped: set DEMO_PASSWORD (10+ characters) to create demo data.");
             return;
+        }
+        refuseSharedAdminPassword(properties);
+        // the admin's password always matches the configuration (security review H3): its own
+        // secret, or a random one; never the public password of an older seed
+        if (accounts.alignPassword(
+                ADMIN_EMAIL, properties.hasAdminPassword() ? properties.adminPassword() : null)) {
+            log.info("Demo admin password set from the configuration; its sessions end.");
         }
         Actor system = new Actor(0, Roles.ADMIN, Set.of());
         if (!siteQueries.visibleIds(system).isEmpty()) {
@@ -214,11 +235,24 @@ class DemoSeeder implements ApplicationRunner {
                 rows);
     }
 
+    /**
+     * The admin's own secret; without one a random password nobody knows, so publishing the demo
+     * password never grants ADMIN (security review H3).
+     */
+    private String adminPassword() {
+        if (properties.hasAdminPassword()) {
+            return properties.adminPassword();
+        }
+        log.info("Demo admin has a random password: set DEMO_ADMIN_PASSWORD to sign in as admin.");
+        byte[] random = new byte[24];
+        new java.security.SecureRandom().nextBytes(random);
+        return java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(random);
+    }
+
     /** Company, users, sites, templates and thresholds: all or nothing. */
     private Setup setUp() {
         long adminId =
-                accounts.create(
-                        ADMIN_EMAIL, "Demo Admin", Roles.ADMIN, Set.of(), properties.password());
+                accounts.create(ADMIN_EMAIL, "Demo Admin", Roles.ADMIN, Set.of(), adminPassword());
         company.update(
                 adminId, new CompanyInput("Acme Facilities", "أكمي للمرافق", "Africa/Cairo"));
         Map<String, Long> warehouses = createSites(adminId, DemoStory.WAREHOUSES);

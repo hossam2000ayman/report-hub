@@ -56,6 +56,10 @@ public class SecurityConfig {
                                     .permitAll()
                                     .requestMatchers(HttpMethod.POST, "/api/auth/login")
                                     .permitAll()
+                                    // the demo sign-in banner (H3); the endpoint exists only in
+                                    // the local and demo profiles, elsewhere this is a 404
+                                    .requestMatchers(HttpMethod.GET, "/api/demo")
+                                    .permitAll()
                                     // Who exactly: @PreAuthorize on each endpoint (P-8), enforced
                                     // by RoleRulesTests. Here only "signed in".
                                     .requestMatchers("/api/**")

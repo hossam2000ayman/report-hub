@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import Button from 'primevue/button'
 import LanguageSwitch from '@/components/LanguageSwitch.vue'
 import { useAuthStore, type Role } from '@/stores/auth'
+import { demoInfo, type DemoInfo } from '@/api/demo'
 
 interface MenuItem {
   to: string
@@ -17,6 +18,10 @@ const { t } = useI18n()
 const auth = useAuthStore()
 const router = useRouter()
 const signingOut = ref(false)
+const demo = ref<DemoInfo | null>(null)
+onMounted(async () => {
+  demo.value = await demoInfo()
+})
 
 // One list for the whole menu; items with `roles` show only to those roles (Users: ADMIN, F1.5).
 // The server checks every call anyway; hiding links is only for comfort.
@@ -57,6 +62,14 @@ async function signOut(): Promise<void> {
 
 <template>
   <div class="min-h-screen flex flex-col">
+    <p
+      v-if="demo"
+      class="m-0 px-4 py-1 text-center text-sm bg-primary text-primary-contrast"
+      role="note"
+      data-test="demo-notice"
+    >
+      {{ t('demo.notice', { time: demo.resetsAt }) }}
+    </p>
     <header class="bg-surface-0 border-b border-surface">
       <div class="mx-auto max-w-7xl px-4 py-3 flex flex-wrap items-center gap-4">
         <RouterLink to="/" class="text-lg font-semibold text-primary no-underline">

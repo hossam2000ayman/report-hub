@@ -179,6 +179,14 @@ class RoleRulesTests {
         }
     }
 
+    /** H3: the demo banner endpoint doesn't exist outside the local and demo profiles. */
+    @Test
+    void NFR06_noDemoEndpointOutsideTheDemo() {
+        var response = clientFor("anonymous").get("/api/demo");
+
+        assertThat(response.status()).isEqualTo(404);
+    }
+
     /** A path with no endpoint never answers with data, whoever asks. */
     @Test
     void BR05_unknownApiPathForSignedInUserIs404() {

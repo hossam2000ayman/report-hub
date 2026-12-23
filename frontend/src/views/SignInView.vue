@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import Button from 'primevue/button'
@@ -10,6 +10,7 @@ import LanguageSwitch from '@/components/LanguageSwitch.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useErrorMessage } from '@/composables/useErrorMessage'
 import { safeRedirect } from '@/router/guard'
+import { demoInfo, type DemoInfo } from '@/api/demo'
 
 const { t } = useI18n()
 const auth = useAuthStore()
@@ -22,6 +23,19 @@ const password = ref('')
 const submitting = ref(false)
 const error = ref<string | null>(null)
 const sessionEnded = computed(() => route.query.ended === '1' && error.value === null)
+const demo = ref<DemoInfo | null>(null)
+
+onMounted(async () => {
+  demo.value = await demoInfo()
+})
+
+/** H3: one click signs in as a demo account (its password is public by design, NFR-06). */
+async function signInAs(account: string): Promise<void> {
+  if (!demo.value) return
+  email.value = account
+  password.value = demo.value.password
+  await submit()
+}
 
 async function submit(): Promise<void> {
   if (submitting.value) {
@@ -50,6 +64,28 @@ async function submit(): Promise<void> {
         <h1 class="text-2xl font-semibold m-0">{{ t('app.title') }}</h1>
         <LanguageSwitch />
       </div>
+
+      <section
+        v-if="demo"
+        class="mb-4 rounded-border border border-primary bg-primary-50 p-3 flex flex-col gap-2"
+        data-test="demo-banner"
+      >
+        <p class="m-0 font-medium">{{ t('demo.title') }}</p>
+        <p class="m-0 text-sm">
+          {{ t('demo.resets', { time: demo.resetsAt }) }}
+        </p>
+        <div class="flex flex-wrap gap-2">
+          <Button
+            v-for="account in demo.accounts"
+            :key="account.email"
+            :label="t('demo.signInAs', { role: t(`roles.${account.role}`) })"
+            size="small"
+            :loading="submitting && email === account.email"
+            :data-test="`demo-${account.role.toLowerCase()}`"
+            @click="signInAs(account.email)"
+          />
+        </div>
+      </section>
 
       <Message v-if="sessionEnded" severity="info" class="mb-4" data-test="session-ended">
         {{ t('auth.sessionEnded') }}
