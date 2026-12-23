@@ -29,6 +29,18 @@ const router = createRouter({
       meta: { roles: ['ADMIN'] }, // spec F1 §5: ADMIN only (the server checks too)
     },
     {
+      path: '/sites',
+      name: 'sites',
+      component: () => import('@/views/SitesView.vue'),
+      meta: { roles: ['ADMIN'] },
+    },
+    {
+      path: '/settings/company',
+      name: 'company-settings',
+      component: () => import('@/views/CompanySettingsView.vue'),
+      meta: { roles: ['ADMIN'] },
+    },
+    {
       path: '/:pathMatch(.*)*',
       name: 'not-found',
       component: () => import('@/views/NotFoundView.vue'),

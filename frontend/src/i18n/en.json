@@ -78,6 +78,35 @@
     "resetConfirm": "Give {name} this new temporary password? Their current sessions end and they must change it at next sign-in.",
     "resetDone": "Done. Give this temporary password to {name}."
   },
+  "sites": {
+    "title": "Sites",
+    "create": "Create site",
+    "edit": "Edit site",
+    "code": "Code",
+    "codeHint": "2–20 letters, digits or -, e.g. WH-03.",
+    "name": "Name",
+    "nameEn": "English name",
+    "nameAr": "Arabic name",
+    "city": "City",
+    "status": "Status",
+    "active": "Active",
+    "inactive": "Inactive",
+    "showInactive": "Show inactive sites",
+    "deactivateConfirm": "Deactivated sites keep their history but can't receive uploads.",
+    "deactivateAndSave": "Deactivate and save",
+    "empty": "No sites yet. Create the first one.",
+    "saved": "Site {code} was saved."
+  },
+  "company": {
+    "title": "Company settings",
+    "timezone": "Time zone",
+    "timezoneWarning": "Months already uploaded don't move. New uploads and the missing-uploads list will use the new time zone.",
+    "logo": "Logo",
+    "noLogo": "No logo",
+    "uploadLogo": "Upload logo (PNG or JPEG, max 1 MB)",
+    "saved": "Company settings were saved.",
+    "logoSaved": "The logo was saved."
+  },
   "roles": {
     "ADMIN": "Admin",
     "UPLOADER": "Uploader",
@@ -96,6 +125,8 @@
     "NOT_FOUND": "Not found.",
     "INTERNAL_ERROR": "Something went wrong. Please try again.",
     "NETWORK": "Can't reach the server. Check your connection.",
+    "FILE_TOO_LARGE": "The file is too large.",
+    "UNSUPPORTED_FILE_TYPE": "Only PNG or JPEG images are allowed.",
     "UNKNOWN": "Something went wrong. Please try again."
   },
   "fieldErrors": {
@@ -104,6 +135,10 @@
     "TOO_LONG": "Too long (at most 72 bytes; an Arabic letter counts as 2).",
     "SAME_AS_CURRENT": "Choose a password different from the current one.",
     "INVALID_EMAIL": "Enter a valid email address.",
+    "INVALID_CODE": "Use 2–20 letters, digits or -, e.g. WH-03.",
+    "REQUIRED": "This field is required.",
+    "UNKNOWN_TIME_ZONE": "Choose a region time zone such as Africa/Cairo.",
+    "IMAGE_TOO_LARGE": "The image is too large (max 2000 × 2000 pixels).",
     "UNKNOWN_OR_INACTIVE_SITE": "Some of these sites don't exist or are deactivated.",
     "NotBlank": "This field is required."
   }

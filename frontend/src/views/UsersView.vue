@@ -27,8 +27,9 @@ const sortField = ref('displayName')
 const sortOrder = ref<1 | -1>(1)
 const loading = ref(true)
 const loaded = ref(false)
-const error = ref<string | null>(null)
-const notice = ref<string | null>(null)
+const error = ref<unknown>(null)
+/** A message key, translated when shown, so it follows a language switch. */
+const notice = ref<{ key: string; params?: Record<string, unknown> } | null>(null)
 const sites = ref<Site[]>([])
 
 const dialogOpen = ref(false)
@@ -65,7 +66,7 @@ async function load(): Promise<void> {
     total.value = page.totalItems
     loaded.value = true
   } catch (failure) {
-    error.value = messageFor(failure)
+    error.value = failure
   } finally {
     loading.value = false
   }
@@ -100,9 +101,10 @@ function openReset(user: User): void {
 }
 
 function onSaved(user: User, temporaryPassword: string | null): void {
-  notice.value = temporaryPassword
-    ? t('users.created', { name: user.displayName })
-    : t('users.saved', { name: user.displayName })
+  notice.value = {
+    key: temporaryPassword ? 'users.created' : 'users.saved',
+    params: { name: user.displayName },
+  }
   void load()
 }
 
@@ -125,9 +127,11 @@ onMounted(async () => {
     </div>
 
     <Message v-if="notice" severity="success" closable data-test="notice" @close="notice = null">
-      {{ notice }}
+      {{ t(notice.key, notice.params ?? {}) }}
     </Message>
-    <Message v-if="error" severity="error" role="alert" data-test="error">{{ error }}</Message>
+    <Message v-if="error" severity="error" role="alert" data-test="error">{{
+      messageFor(error)
+    }}</Message>
 
     <div v-if="!loaded && loading" class="flex flex-col gap-2" data-test="loading">
       <Skeleton v-for="row in 5" :key="row" height="2.5rem" />
