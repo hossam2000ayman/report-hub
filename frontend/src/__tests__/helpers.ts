@@ -57,6 +57,7 @@ export function testRouter(): Router {
       { path: '/', name: 'home', component: stub },
       { path: '/users', name: 'users', component: stub, meta: { roles: ['ADMIN'] } },
       { path: '/templates', name: 'templates', component: stub },
+      { path: '/reports', name: 'reports', component: stub },
       { path: '/templates/new', name: 'template-new', component: stub },
       { path: '/templates/:id/edit', name: 'template-edit', component: stub },
     ],

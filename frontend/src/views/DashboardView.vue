@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import DatePicker from 'primevue/datepicker'
 import Message from 'primevue/message'
@@ -175,7 +175,17 @@ const missingSites = computed(() => data.value?.missing?.siteIds.map(siteLabel) 
       {{ t('password.saved') }}
     </Message>
 
-    <h1 class="text-2xl font-semibold m-0">{{ t('dashboard.title') }}</h1>
+    <div class="flex flex-wrap items-center gap-3">
+      <h1 class="text-2xl font-semibold m-0">{{ t('dashboard.title') }}</h1>
+      <RouterLink
+        v-if="filters"
+        :to="{ name: 'reports', query: toQuery(filters) }"
+        class="ms-auto inline-flex items-center gap-2 px-3 py-2 rounded-border bg-primary text-primary-contrast no-underline"
+        data-test="export-pdf"
+      >
+        <i class="pi pi-file-pdf" aria-hidden="true" />{{ t('dashboard.exportPdf') }}
+      </RouterLink>
+    </div>
 
     <Message v-if="setupError" severity="error" role="alert" data-test="setup-error">
       {{ messageFor(setupError) }}

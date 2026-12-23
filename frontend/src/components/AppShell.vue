@@ -29,6 +29,7 @@ const allItems = computed<MenuItem[]>(() => [
     roles: ['UPLOADER', 'ADMIN'],
   },
   { to: '/templates', label: t('templates.title'), icon: 'pi pi-table' },
+  { to: '/reports', label: t('reports.title'), icon: 'pi pi-file-pdf' },
   { to: '/thresholds', label: t('thresholds.title'), icon: 'pi pi-sliders-h' },
   { to: '/users', label: t('users.title'), icon: 'pi pi-users', roles: ['ADMIN'] },
   { to: '/sites', label: t('sites.title'), icon: 'pi pi-building', roles: ['ADMIN'] },
