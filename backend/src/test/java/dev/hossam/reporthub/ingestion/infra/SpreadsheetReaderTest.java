@@ -397,6 +397,22 @@ class SpreadsheetReaderTest {
                                 TestSpreadsheets.withSheetBytes(
                                         plain, sneaky.getBytes(StandardCharsets.UTF_8))))
                 .isEqualTo(Reason.DAMAGED);
+        // a first instruction that isn't the declaration: the parser would end it at the first "?>"
+        String other = "<?a '?><!--'?>" + "x".repeat(70_000) + "--><worksheet/>";
+        assertThat(
+                        refusal(
+                                "other.xlsx",
+                                TestSpreadsheets.withSheetBytes(
+                                        plain, other.getBytes(StandardCharsets.UTF_8))))
+                .isEqualTo(Reason.DAMAGED);
+        // the declaration must come first, with nothing before it
+        String late = " <?xml version=\"1.0\"?><worksheet/>";
+        assertThat(
+                        refusal(
+                                "late.xlsx",
+                                TestSpreadsheets.withSheetBytes(
+                                        plain, late.getBytes(StandardCharsets.UTF_8))))
+                .isEqualTo(Reason.DAMAGED);
         // every normal part starts with a declaration: still fine
         assertThat(readAll(file("ok.xlsx", TestSpreadsheets.withSheetData(plain, row)), "ok.xlsx"))
                 .containsKey(1);
