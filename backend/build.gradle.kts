@@ -27,6 +27,7 @@ dependencies {
     implementation(libs.spring.modulith.starter.core)
     implementation(libs.flyway.database.postgresql)
     implementation(libs.poi.ooxml) // Excel: empty templates (F3.2), streaming upload parsing (F4)
+    implementation(libs.commons.csv) // CSV uploads, RFC 4180 (F4)
     runtimeOnly(libs.postgresql)
 
     testImplementation(libs.spring.boot.starter.test)
@@ -38,6 +39,21 @@ dependencies {
 }
 
 tasks.withType<Test> { useJUnitPlatform() }
+
+// The 10 MB upload test runs alone with a small heap (NFR-02, spec F4.2); the normal test task skips it.
+tasks.test { useJUnitPlatform { excludeTags("memory") } }
+
+val memoryTest = tasks.register<Test>("memoryTest") {
+    description = "NFR-02: a 10 MB, 50,000-row xlsx read and validated twice with a 384 MB heap."
+    group = "verification"
+    testClassesDirs = sourceSets.test.get().output.classesDirs
+    classpath = sourceSets.test.get().runtimeClasspath
+    useJUnitPlatform { includeTags("memory") }
+    maxHeapSize = "384m"
+    shouldRunAfter(tasks.test)
+}
+
+tasks.check { dependsOn(memoryTest) }
 
 spotless {
     java {
