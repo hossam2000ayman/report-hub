@@ -46,7 +46,8 @@ import org.xml.sax.helpers.DefaultHandler;
  * of memory on big files), nor POI's shared-strings or styles tables: small SAX handlers read only
  * what an upload needs, with hard caps, so a crafted file can't exhaust memory. XML is read with
  * POI's hardened parser (no DTDs, no external entities). Zip bombs are stopped by POI's {@code
- * ZipSecureFile} limits, set in {@link PoiSpreadsheetReader}.
+ * ZipSecureFile} limits, set in {@link PoiSpreadsheetReader}, and the parts POI parses whole are
+ * capped by {@link ZipPrecheck} first.
  */
 final class XlsxRowReader {
 
@@ -132,6 +133,7 @@ final class XlsxRowReader {
     }
 
     private static OPCPackage open(Path file) throws UnreadableFileException {
+        ZipPrecheck.check(file); // before POI parses any part whole (security review H1)
         try {
             return OPCPackage.open(file.toFile(), PackageAccess.READ);
         } catch (org.apache.poi.openxml4j.exceptions.InvalidFormatException

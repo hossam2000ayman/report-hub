@@ -249,6 +249,51 @@ class SpreadsheetReaderTest {
                 .isEqualTo(Reason.TOO_MUCH_DATA);
     }
 
+    /**
+     * Threat model (security review, H1): parts POI parses whole are capped before it opens them.
+     */
+    @Test
+    void BR02_oversizedContentTypesPartRefused() throws Exception {
+        byte[] plain = TestSpreadsheets.xlsx(List.of(List.of("Date"), List.of("2026-10-01")));
+        byte[] big =
+                TestSpreadsheets.rewriteZip(
+                        plain,
+                        "[Content_Types].xml",
+                        text ->
+                                text.replace(
+                                        "<Types",
+                                        TestSpreadsheets.randomComment(2_000_000) + "<Types"));
+
+        assertThat(refusal("big.xlsx", big)).isEqualTo(Reason.TOO_MUCH_DATA);
+    }
+
+    @Test
+    void BR02_oversizedRelationshipsPartRefused() throws Exception {
+        byte[] plain = TestSpreadsheets.xlsx(List.of(List.of("Date"), List.of("2026-10-01")));
+        byte[] big =
+                TestSpreadsheets.rewriteZip(
+                        plain,
+                        "_rels/.rels",
+                        text ->
+                                text.replace(
+                                        "<Relationships",
+                                        TestSpreadsheets.randomComment(2_000_000)
+                                                + "<Relationships"));
+
+        assertThat(refusal("big.xlsx", big)).isEqualTo(Reason.TOO_MUCH_DATA);
+    }
+
+    @Test
+    void BR02_tooManyZipEntriesRefused() throws Exception {
+        byte[] plain = TestSpreadsheets.xlsx(List.of(List.of("Date"), List.of("2026-10-01")));
+
+        assertThat(refusal("many.xlsx", TestSpreadsheets.withExtraEntries(plain, 2_000)))
+                .isEqualTo(Reason.TOO_MUCH_DATA);
+        // a normal workbook with a few extra parts is still fine
+        Path ok = file("ok.xlsx", TestSpreadsheets.withExtraEntries(plain, 20));
+        assertThat(readAll(ok, "ok.xlsx")).hasSize(2);
+    }
+
     @Test
     void BR02_tooManySharedTextsRefused() throws Exception {
         List<List<Object>> rows = new ArrayList<>();
