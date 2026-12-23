@@ -369,6 +369,40 @@ class SpreadsheetReaderTest {
     }
 
     @Test
+    void BR02_xmlPartsMustBeUtf8() throws Exception {
+        byte[] plain = TestSpreadsheets.xlsx(List.of(List.of("Date")));
+        String sheet =
+                "<?xml version=\"1.0\" encoding=\"UTF-16\"?><worksheet"
+                        + " xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetData>"
+                        + "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Date</t></is></c></row></sheetData></worksheet>";
+        // a UTF-16 part (with its byte order mark) is refused, never parsed in a second encoding
+        byte[] utf16 = sheet.getBytes(StandardCharsets.UTF_16);
+        assertThat(refusal("utf16.xlsx", TestSpreadsheets.withSheetBytes(plain, utf16)))
+                .isEqualTo(Reason.DAMAGED);
+        byte[] utf16le =
+                sheet.getBytes(StandardCharsets.UTF_16LE); // no BOM: NUL characters, not XML
+        assertThat(refusal("utf16le.xlsx", TestSpreadsheets.withSheetBytes(plain, utf16le)))
+                .isEqualTo(Reason.DAMAGED);
+        // a UTF-8 part with a byte order mark still reads
+        byte[] utf8 = sheet.replace("UTF-16", "UTF-8").getBytes(StandardCharsets.UTF_8);
+        byte[] withBom = new byte[utf8.length + 3];
+        withBom[0] = (byte) 0xEF;
+        withBom[1] = (byte) 0xBB;
+        withBom[2] = (byte) 0xBF;
+        System.arraycopy(utf8, 0, withBom, 3, utf8.length);
+        assertThat(
+                        displays(
+                                readAll(
+                                                file(
+                                                        "bom.xlsx",
+                                                        TestSpreadsheets.withSheetBytes(
+                                                                plain, withBom)),
+                                                "bom.xlsx")
+                                        .get(1)))
+                .containsExactly("Date");
+    }
+
+    @Test
     void columnReferencesBecomePositions() {
         assertThat(XlsxRowReader.columnIndex("A1")).isZero();
         assertThat(XlsxRowReader.columnIndex("Z9")).isEqualTo(25);

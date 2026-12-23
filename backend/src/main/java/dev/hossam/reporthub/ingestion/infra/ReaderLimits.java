@@ -1,10 +1,8 @@
 package dev.hossam.reporthub.ingestion.infra;
 
 import dev.hossam.reporthub.ingestion.domain.UnreadableFileException.Reason;
-import java.io.FilterInputStream;
 import java.io.FilterReader;
 import java.io.IOException;
-import java.io.InputStream;
 import java.io.Reader;
 
 /**
@@ -24,8 +22,8 @@ final class ReaderLimits {
     static final int MAX_ROWS_READ = 1_048_576;
 
     /**
-     * The longest XML tag (name plus attributes) a part may hold. SAX hands over cell text in
-     * chunks, but buffers a whole tag; Excel's longest tags are a few hundred bytes.
+     * The longest XML tag (name plus attributes, in characters) a part may hold. SAX hands over
+     * cell text in chunks, but buffers a whole tag; Excel's longest tags are a few hundred bytes.
      */
     static final int MAX_XML_TAG_BYTES = 64 * 1024;
 
@@ -47,31 +45,32 @@ final class ReaderLimits {
     }
 
     /**
-     * Refuses an XML tag longer than {@link #MAX_XML_TAG_BYTES}. A {@code >} inside a quoted
-     * attribute value doesn't end the tag (legal XML), so quotes are tracked. UTF-8 never hides
-     * these ASCII bytes inside a multi-byte character. Comments and CDATA count as tags: Excel
-     * writes neither, so a long one is refused too.
+     * Refuses an XML tag longer than {@link #MAX_XML_TAG_BYTES} characters. It reads the very
+     * characters the parser reads (both see one strictly decoded UTF-8 stream, see {@code
+     * XlsxRowReader}), so the two can't disagree about where a tag ends. A {@code >} inside a
+     * quoted attribute value doesn't end the tag (legal XML), so quotes are tracked. Comments and
+     * CDATA count as tags: Excel writes neither, so a long one is refused too.
      */
-    static final class XmlTagLimit extends FilterInputStream {
+    static final class XmlTagLimit extends FilterReader {
         private boolean inTag;
-        private int quote; // 0, or the quote character an attribute value is open with
-        private int tagBytes;
+        private char quote; // 0, or the quote character an attribute value is open with
+        private int tagChars;
 
-        XmlTagLimit(InputStream in) {
+        XmlTagLimit(Reader in) {
             super(in);
         }
 
         @Override
         public int read() throws IOException {
-            int b = super.read();
-            if (b >= 0) {
-                see(b);
+            int c = super.read();
+            if (c >= 0) {
+                see((char) c);
             }
-            return b;
+            return c;
         }
 
         @Override
-        public int read(byte[] buffer, int offset, int length) throws IOException {
+        public int read(char[] buffer, int offset, int length) throws IOException {
             int n = super.read(buffer, offset, length);
             for (int i = 0; i < n; i++) {
                 see(buffer[offset + i]);
@@ -79,25 +78,25 @@ final class ReaderLimits {
             return n;
         }
 
-        private void see(int b) throws Exceeded {
+        private void see(char c) throws Exceeded {
             if (!inTag) {
-                if (b == '<') {
+                if (c == '<') {
                     inTag = true;
                     quote = 0;
-                    tagBytes = 0;
+                    tagChars = 0;
                 }
                 return;
             }
-            if (++tagBytes > MAX_XML_TAG_BYTES) {
+            if (++tagChars > MAX_XML_TAG_BYTES) {
                 throw new Exceeded(Reason.TOO_MUCH_DATA);
             }
             if (quote != 0) {
-                if (b == quote) {
+                if (c == quote) {
                     quote = 0;
                 }
-            } else if (b == '"' || b == '\'') {
-                quote = b;
-            } else if (b == '>') {
+            } else if (c == '"' || c == '\'') {
+                quote = c;
+            } else if (c == '>') {
                 inTag = false;
             }
         }
