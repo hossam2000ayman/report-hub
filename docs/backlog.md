@@ -67,9 +67,9 @@
 
 | ID | Task | Est (h) | Actual | Status |
 |---|---|---:|---:|---|
-| F5.1 | Dashboard query service on `kpi_value` (cards, trend, by site, alerts, missing BR-13); `GET /api/dashboard`; site filter BR-05 | 6 | | ☐ |
-| F5.2 | Demo seed: 13 warehouses, Climate + Branch Sales templates, 24 months, demo users (`local`/`demo` profiles) | 4 | | ☐ |
-| F5.3 | Frontend: S-02 filters, KPI cards, ECharts trend + site comparison (RTL), alerts panel, missing uploads | 8 | | ☐ |
+| F5.1 | Dashboard query service on `kpi_value` (cards, trend, by site, alerts, missing BR-13); `GET /api/dashboard`; site filter BR-05 | 6 | | 🔍 in review: F5.1a roll-up rules, F5.1b API |
+| F5.2 | Demo seed: 13 warehouses, Climate + Branch Sales templates, 24 months, demo users (`local`/`demo` profiles) | 4 | | 🔍 in review: `demo` module (ADR-009), NFR-01 8 ms |
+| F5.3 | Frontend: S-02 filters, KPI cards, ECharts trend + site comparison (RTL), alerts panel, missing uploads | 8 | | 🔍 in review: F5.3a screen, F5.3b charts |
 
 ## F7 — Thresholds & alerts (US-13, US-14 · BR-06, BR-12) · spec: `docs/specs/F7-thresholds-and-alerts.md`
 

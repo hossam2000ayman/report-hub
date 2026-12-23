@@ -72,12 +72,17 @@ export function defaultPeriod(currentMonth: string): { from: string; to: string 
 }
 
 /**
- * Fills what the URL doesn't say: the last template used (if it still exists), else the first;
+ * Fills what the URL doesn't say: the last template used (if it still exists), else the first that
+ * covers one of the user's sites (a non-admin sees only their sites in `siteIds`), else the first;
  * the default period unless the URL has a complete, ordered one. Null when there are no templates.
  */
 export function resolveFilters(
   partial: PartialFilters,
-  context: { templates: { id: number }[]; lastTemplateId: number | null; currentMonth: string },
+  context: {
+    templates: { id: number; siteIds?: number[] }[]
+    lastTemplateId: number | null
+    currentMonth: string
+  },
 ): DashboardFilters | null {
   const exists = (id: number | null | undefined) =>
     id != null && context.templates.some((t) => t.id === id)
@@ -85,7 +90,7 @@ export function resolveFilters(
     ? partial.templateId!
     : exists(context.lastTemplateId)
       ? context.lastTemplateId!
-      : context.templates[0]?.id
+      : (context.templates.find((t) => (t.siteIds?.length ?? 0) > 0) ?? context.templates[0])?.id
   if (templateId === undefined) {
     return null
   }

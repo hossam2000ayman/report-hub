@@ -1,4 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+// jsdom has no canvas: the chart itself is ECharts' job; its options are tested in chartOptions.spec
+vi.mock('vue-echarts', () => ({
+  default: { name: 'VChart', props: ['option'], template: '<div data-test="vchart" />' },
+}))
 import { flushPromises } from '@vue/test-utils'
 import DashboardView from '@/views/DashboardView.vue'
 import { setLocale } from '@/i18n'
@@ -51,8 +56,11 @@ function dashboard(overrides: Record<string, unknown> = {}) {
         threshold: null,
       },
     ],
-    trend: [],
-    bySite: [],
+    trend: [
+      { kpiId: 5, month: '2026-09', value: 24.1, severity: 'OK' },
+      { kpiId: 6, month: '2026-09', value: 3, severity: 'OK' },
+    ],
+    bySite: [{ kpiId: 5, siteId: 1, value: 24.1, severity: 'OK' }],
     alerts: [
       {
         kpiId: 5,
@@ -231,5 +239,20 @@ describe('Dashboard S-02 (spec F5 §4)', () => {
 
     expect(wrapper.get('[data-test="denied"]').text()).toBe("You don't have access to this.")
     expect(router.currentRoute.value.query.denied).toBe('1') // kept while the defaults are added
+  })
+
+  it('US10_chartsShowTheFirstKpiAndThePickerGoesIntoTheUrl', async () => {
+    const { wrapper, router, calls } = await open()
+
+    expect(wrapper.findAll('[data-test="vchart"]')).toHaveLength(2)
+    expect(wrapper.get('[data-test="trend-table"]').text()).toContain('24.1 °C')
+    expect(wrapper.get('[data-test="by-site-table"]').text()).toContain('WH-01 · Warehouse 01')
+
+    await router.push({ query: { ...router.currentRoute.value.query, kpi: '6' } })
+    await flushPromises()
+
+    expect(wrapper.get('[data-test="trend-table"]').text()).toContain('3 %')
+    expect(wrapper.find('[data-test="by-site-empty"]').exists()).toBe(true)
+    expect(dashboardCalls(calls)).toHaveLength(1) // the KPI picker needs no new request
   })
 })

@@ -55,7 +55,8 @@
     "loading": "جارٍ تحميل لوحة المؤشرات…",
     "thresholdWarning": "تحذير",
     "thresholdCritical": "حرج",
-    "exportPdf": "تصدير PDF"
+    "exportPdf": "تصدير PDF",
+    "table": "عرض كجدول"
   },
   "severity": {
     "OK": "طبيعي",
