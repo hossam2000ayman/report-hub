@@ -1638,17 +1638,47 @@ export interface operations {
             };
         };
         responses: {
-            /** @description PDF file */
+            /** @description The PDF (A4, Arabic or English, same numbers as the dashboard, spec F6 D-1); not stored, not cached */
             200: {
                 headers: {
+                    /** @description attachment; filename="report-<template>-<from>-<to>-<lang>.pdf" */
+                    "Content-Disposition"?: string;
                     [name: string]: unknown;
                 };
                 content: {
                     "application/pdf": string;
                 };
             };
-            400: components["responses"]["ValidationFailed"];
-            403: components["responses"]["Forbidden"];
+            /** @description VALIDATION_FAILED; lang REQUIRED/INVALID, and the dashboard's filter codes */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description SITE_NOT_ASSIGNED; a requested site isn't one of the user's (BR-05) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+            /** @description REPORT_IN_PROGRESS; one report per user and two in the app at a time (spec F6 D-2) */
+            429: {
+                headers: {
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
 }

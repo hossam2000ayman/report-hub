@@ -158,6 +158,30 @@ public class ApiClient {
         return request.exchange((req, res) -> res.getBody().readAllBytes());
     }
 
+    /** A binary answer (a PDF): status, headers and the exact bytes. */
+    public record BinaryResponse(int status, HttpHeaders headers, byte[] body) {}
+
+    /** A JSON POST (with the CSRF header) whose answer is kept as bytes. */
+    public BinaryResponse postForBytes(String path, String json) {
+        var request =
+                http.method(HttpMethod.POST)
+                        .uri(URI.create(baseUrl).resolve(path))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .body(json);
+        headers.forEach(request::header);
+        if (!cookies.isEmpty()) {
+            request.header(HttpHeaders.COOKIE, cookieHeader());
+        }
+        if (cookies.containsKey("XSRF-TOKEN")) {
+            request.header("X-XSRF-TOKEN", cookies.get("XSRF-TOKEN"));
+        }
+        return request.exchange((req, res) -> {
+            byte[] body = res.getBody().readAllBytes();
+            remember(res.getHeaders().getOrEmpty(HttpHeaders.SET_COOKIE));
+            return new BinaryResponse(res.getStatusCode().value(), res.getHeaders(), body);
+        });
+    }
+
     public Response delete(String path) {
         return send(HttpMethod.DELETE, path, null, true);
     }

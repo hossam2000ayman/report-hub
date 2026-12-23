@@ -116,6 +116,26 @@ public class DashboardService {
                 missing(template, siteIds, period, currentMonth));
     }
 
+    /** The first {@code limit} outliers of a dashboard and how many there are in all (spec F6). */
+    public record Outliers(List<KpiAlert> items, long total) {}
+
+    /**
+     * Spec F6 BR-06 / D-4: the PDF's outlier table, for the same template, period and effective
+     * sites as {@code dashboard} (BR-05 was applied when it was built): CRITICAL first, then
+     * newest.
+     */
+    @Transactional(readOnly = true)
+    public Outliers outliers(Dashboard dashboard, int limit) {
+        List<KpiDefinition> kpis = dashboard.template().kpis();
+        Alerts found =
+                this.dashboard.outliers(
+                        kpis.stream().map(KpiDefinition::id).toList(),
+                        dashboard.siteIds(),
+                        dashboard.period(),
+                        limit);
+        return new Outliers(alerts(kpis, found), found.total());
+    }
+
     private static Period validate(
             DashboardQuery query, List<Long> requested, YearMonth currentMonth) {
         List<FieldProblem> problems = new ArrayList<>();

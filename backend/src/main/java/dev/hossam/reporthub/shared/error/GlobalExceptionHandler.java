@@ -35,9 +35,10 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     ResponseEntity<ProblemDetail> handleApi(ApiException ex) {
         ProblemDetail problem = Problems.of(ex.code(), ex.getMessage(), ex.errors());
         ex.properties().forEach(problem::setProperty);
-        if (ex.code() == ErrorCode.SERVER_BUSY) {
+        if (ex.code() == ErrorCode.SERVER_BUSY || ex.code() == ErrorCode.REPORT_IN_PROGRESS) {
+            String seconds = ex.code() == ErrorCode.SERVER_BUSY ? "10" : "5"; // spec F6 D-2
             return ResponseEntity.status(problem.getStatus())
-                    .header(HttpHeaders.RETRY_AFTER, "10")
+                    .header(HttpHeaders.RETRY_AFTER, seconds)
                     .body(problem);
         }
         return respond(problem);

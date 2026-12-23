@@ -28,6 +28,10 @@ dependencies {
     implementation(libs.flyway.database.postgresql)
     implementation(libs.poi.ooxml) // Excel: empty templates (F3.2), streaming upload parsing (F4)
     implementation(libs.commons.csv) // CSV uploads, RFC 4180 (F4)
+    implementation(libs.openhtmltopdf.pdfbox) // PDF report: HTML -> PDF (ADR-005, F6)
+    implementation(libs.openhtmltopdf.rtl) // ICU bidi + Arabic shaping in the PDF
+    implementation(libs.openhtmltopdf.svg) // SVG charts in the PDF (Batik)
+    implementation(libs.thymeleaf) // report template, engine only (spec F6 D-3)
     runtimeOnly(libs.postgresql)
 
     testImplementation(libs.spring.boot.starter.test)

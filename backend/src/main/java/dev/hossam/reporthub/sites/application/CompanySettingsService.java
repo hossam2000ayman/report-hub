@@ -56,6 +56,14 @@ public class CompanySettingsService {
         return company.logo();
     }
 
+    /** The logo for other modules (the PDF header, F6): PNG or JPEG, checked on upload. */
+    public record CompanyLogo(byte[] bytes, String contentType) {}
+
+    @Transactional(readOnly = true)
+    public Optional<CompanyLogo> companyLogo() {
+        return company.logo().map(l -> new CompanyLogo(l.bytes(), l.contentType()));
+    }
+
     @Transactional
     public CompanySettings update(long actorId, CompanyInput input) {
         List<FieldProblem> problems = new ArrayList<>();

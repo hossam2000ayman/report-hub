@@ -1,0 +1,156 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  The PDF report (spec F6 §4), rendered by Thymeleaf in XML mode (OpenHTMLtoPDF needs well-formed XHTML).
+  Rules: th:text only, never th:utext (escaped, threat model); every number, unit, code, date and month
+  inside a sentence goes through the ltr fragment (ADR-005 spike rule 1). The only th:utext-like content is
+  the chart SVG, which our own code generates (F6.1b).
+-->
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:th="http://www.thymeleaf.org"
+      th:attr="lang=${r.lang},dir=${r.rtl()} ? 'rtl' : 'ltr'">
+<head>
+  <meta charset="UTF-8"/>
+  <title th:text="${r.title}">Report</title>
+  <style th:inline="none">
+    @page {
+      size: A4 portrait;
+      margin: 22mm 14mm 18mm 14mm;
+      @top-center { content: element(running-header); }
+      @bottom-center { content: element(running-footer); }
+    }
+    body { font-family: 'Noto Sans', 'Noto Naskh Arabic'; font-size: 10pt; color: #191919; margin: 0; }
+    html[dir='rtl'] body { font-family: 'Noto Naskh Arabic', 'Noto Sans'; }
+    .running-header { position: running(running-header); font-size: 8pt; color: #666666;
+                      border-bottom: 0.5pt solid #c2c2c2; padding-bottom: 2mm; }
+    .running-footer { position: running(running-footer); font-size: 8pt; color: #666666; text-align: center; }
+    .page-number::after { content: counter(page); }
+    .page-count::after { content: counter(pages); }
+    header.first { margin-bottom: 6mm; }
+    header.first table { width: 100%; border: none; }
+    header.first td { border: none; vertical-align: middle; padding: 0; }
+    .logo { max-width: 40mm; max-height: 20mm; }
+    h1 { font-size: 18pt; margin: 0 0 2mm 0; }
+    h2 { font-size: 13pt; margin: 6mm 0 2mm 0; }
+    .company { font-size: 12pt; font-weight: bold; }
+    .meta { color: #666666; margin: 0.5mm 0; }
+    table.data { width: 100%; border-collapse: collapse; -fs-table-paginate: paginate; }
+    table.data th, table.data td { border-bottom: 0.5pt solid #e7e7e7; padding: 1.5mm 2mm; text-align: start; }
+    table.data thead th { border-bottom: 1pt solid #c2c2c2; font-weight: bold; }
+    table.data tr { page-break-inside: avoid; }
+    .sev-OK, .sev-WARNING, .sev-CRITICAL { white-space: nowrap; }
+    .sev-WARNING { color: #8a5a00; font-weight: bold; }
+    .sev-CRITICAL { color: #b42324; font-weight: bold; }
+    .muted { color: #666666; }
+    .ltr { white-space: nowrap; } /* a number + unit, month or code never breaks */
+    .charts { width: 100%; border-collapse: collapse; }
+    .charts td { width: 50%; vertical-align: top; padding: 0 1mm 4mm 1mm; }
+    .chart-name { font-weight: bold; margin: 2mm 0 1mm 0; }
+  </style>
+</head>
+<body>
+  <div class="running-header">
+    <span th:text="${r.companyName}">Company</span> · <span th:text="${r.title}">Template</span> ·
+    <span th:replace="~{reports/fragments :: ltr(${r.from + ' – ' + r.to})}">2025-11 – 2026-10</span>
+  </div>
+  <div class="running-footer">
+    <span th:text="${r.text['pdf.page']}">Page</span>
+    <span dir="ltr"><span class="page-number"></span></span>
+    <span th:text="${r.text['pdf.of']}">of</span>
+    <span dir="ltr"><span class="page-count"></span></span>
+  </div>
+
+  <header class="first">
+    <table>
+      <tr>
+        <td>
+          <div class="company" th:text="${r.companyName}">Company</div>
+          <h1 th:text="${r.title + ' — ' + r.text['pdf.report']}">Climate report</h1>
+          <p class="meta"><span th:text="${r.text['pdf.period']}">Period</span>:
+            <span th:replace="~{reports/fragments :: ltr(${r.from + ' – ' + r.to})}">2025-11 – 2026-10</span></p>
+          <p class="meta"><span th:text="${r.text['pdf.sites']}">Sites</span>:
+            <span th:text="${r.sites}">All sites</span></p>
+          <p class="meta" th:text="${r.generated}">Generated on …</p>
+        </td>
+        <td th:if="${r.logoDataUri != null}" style="text-align: end; width: 42mm;">
+          <img class="logo" th:attr="src=${r.logoDataUri}" alt=""/>
+        </td>
+      </tr>
+    </table>
+  </header>
+
+  <p th:if="${r.noData}" class="muted" th:text="${r.text['pdf.noData']}">No data for this period</p>
+
+  <h2 th:text="${r.text['pdf.summary']}">KPI summary</h2>
+  <table class="data" id="summary">
+    <thead>
+      <tr>
+        <th th:text="${r.text['pdf.kpi']}">KPI</th>
+        <th th:text="${r.text['pdf.value']}">Value</th>
+        <th th:text="${r.text['pdf.severity']}">Severity</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr th:each="c : ${r.cards}">
+        <td th:text="${c.name}">Avg temperature</td>
+        <td>
+          <th:block th:if="${c.value != null}"><span th:replace="~{reports/fragments :: ltr(${c.value})}">24.6 °C</span></th:block>
+          <span th:if="${c.value == null}" class="muted" th:text="${r.text['pdf.noData']}">No data</span>
+        </td>
+        <td th:class="${'sev-' + c.severity}" th:text="${c.severityText}">OK</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div th:if="${!r.charts.isEmpty()}">
+    <h2 th:text="${r.text['pdf.charts']}">Charts</h2>
+    <table class="charts">
+      <tr th:each="ch : ${r.charts}">
+        <td>
+          <div class="chart-name" th:text="${ch.name + ' · ' + r.text['pdf.trend']}">Trend</div>
+          <div th:utext="${ch.trendSvg}"></div>
+        </td>
+        <td>
+          <div class="chart-name" th:text="${ch.name + ' · ' + r.text['pdf.bySite']}">Sites</div>
+          <div th:utext="${ch.bySiteSvg}"></div>
+        </td>
+      </tr>
+    </table>
+  </div>
+
+  <h2 th:text="${r.text['pdf.outliers']}">Outliers</h2>
+  <p th:if="${r.outliersNote != null}" class="muted" id="outliers-capped" th:text="${r.outliersNote}">1,000 of 2,340 shown</p>
+  <p th:if="${r.outliers.isEmpty()}" class="muted" th:text="${r.text['pdf.noOutliers']}">No outliers</p>
+  <table th:if="${!r.outliers.isEmpty()}" class="data" id="outliers">
+    <thead>
+      <tr>
+        <th th:text="${r.text['pdf.site']}">Site</th>
+        <th th:text="${r.text['pdf.month']}">Month</th>
+        <th th:text="${r.text['pdf.kpi']}">KPI</th>
+        <th th:text="${r.text['pdf.value']}">Value</th>
+        <th th:text="${r.text['pdf.threshold']}">Threshold</th>
+        <th th:text="${r.text['pdf.severity']}">Severity</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr th:each="o : ${r.outliers}">
+        <td th:text="${o.site}">WH-07 · Site</td>
+        <td><span th:replace="~{reports/fragments :: ltr(${o.month})}">2026-07</span></td>
+        <td th:text="${o.kpi}">Avg temperature</td>
+        <td><span th:replace="~{reports/fragments :: ltr(${o.value})}">36.2 °C</span></td>
+        <td><span th:replace="~{reports/fragments :: ltr(${o.threshold})}">35 °C</span>
+          <span th:text="${o.thresholdWords}">or more</span></td>
+        <td th:class="${'sev-' + o.severity}" th:text="${o.severityText}">Critical</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2 th:text="${r.text['pdf.missing']}">Missing uploads</h2>
+  <p th:if="${r.missing == null}" class="muted" th:text="${r.text['pdf.noCompleteMonth']}">No complete month</p>
+  <div th:if="${r.missing != null}" id="missing">
+    <p class="meta"><span th:replace="~{reports/fragments :: ltr(${r.missing.month})}">2026-10</span></p>
+    <p th:if="${r.missing.sites.isEmpty()}" th:text="${r.text['pdf.allUploaded']}">All sites uploaded</p>
+    <ul th:if="${!r.missing.sites.isEmpty()}">
+      <li th:each="s : ${r.missing.sites}" th:text="${s}">WH-11</li>
+    </ul>
+  </div>
+</body>
+</html>

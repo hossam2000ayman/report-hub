@@ -630,12 +630,35 @@ paths:
             schema: { $ref: '#/components/schemas/ReportRequest' }
       responses:
         '200':
-          description: PDF file
+          description: >-
+            The PDF (A4, Arabic or English, same numbers as the dashboard, spec F6 D-1); not stored, not cached
+          headers:
+            Content-Disposition:
+              description: 'attachment; filename="report-<template>-<from>-<to>-<lang>.pdf"'
+              schema: { type: string }
           content:
             application/pdf:
               schema: { type: string, format: binary }
-        '400': { $ref: '#/components/responses/ValidationFailed' }
-        '403': { $ref: '#/components/responses/Forbidden' }
+        '400':
+          description: VALIDATION_FAILED; lang REQUIRED/INVALID, and the dashboard's filter codes
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403':
+          description: SITE_NOT_ASSIGNED; a requested site isn't one of the user's (BR-05)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429':
+          description: REPORT_IN_PROGRESS; one report per user and two in the app at a time (spec F6 D-2)
+          headers:
+            Retry-After:
+              schema: { type: integer, minimum: 1 }
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
 
 components:
   securitySchemes:

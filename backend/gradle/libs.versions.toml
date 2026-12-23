@@ -10,6 +10,8 @@ google-java-format = "2.0.0"
 poi = "6.0.1"
 # Apache Commons CSV (upload parsing, RFC 4180; architecture §2). Apache-2.0, checked on Maven Central 2026-12-19.
 commons-csv = "1.14.1"
+# PDF report (ADR-005, spec F6). Checked on Maven Central 2026-12-23. OpenHTMLtoPDF: LGPL-2.1+, used unmodified.
+openhtmltopdf = "1.4.0"
 
 [libraries]
 spring-modulith-bom = { module = "org.springframework.modulith:spring-modulith-bom", version.ref = "spring-modulith" }
@@ -26,6 +28,10 @@ flyway-database-postgresql = { module = "org.flywaydb:flyway-database-postgresql
 postgresql = { module = "org.postgresql:postgresql" }
 poi-ooxml = { module = "org.apache.poi:poi-ooxml", version.ref = "poi" }
 commons-csv = { module = "org.apache.commons:commons-csv", version.ref = "commons-csv" }
+openhtmltopdf-pdfbox = { module = "io.github.openhtmltopdf:openhtmltopdf-pdfbox", version.ref = "openhtmltopdf" }
+openhtmltopdf-rtl = { module = "io.github.openhtmltopdf:openhtmltopdf-rtl-support", version.ref = "openhtmltopdf" }
+openhtmltopdf-svg = { module = "io.github.openhtmltopdf:openhtmltopdf-svg-support", version.ref = "openhtmltopdf" }
+thymeleaf = { module = "org.thymeleaf:thymeleaf" } # Boot's BOM; the engine alone (spec F6 D-3)
 
 spring-boot-starter-test = { module = "org.springframework.boot:spring-boot-starter-test" }
 spring-boot-testcontainers = { module = "org.springframework.boot:spring-boot-testcontainers" }

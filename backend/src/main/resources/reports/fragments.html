@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- ADR-005 spike rule 1: numbers + units, codes, dates and months keep their own order inside Arabic text. -->
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:th="http://www.thymeleaf.org">
+<body>
+<span th:fragment="ltr(value)" dir="ltr" class="ltr" th:text="${value}">24.6 °C</span>
+</body>
+</html>

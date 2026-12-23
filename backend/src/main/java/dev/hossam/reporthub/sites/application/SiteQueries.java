@@ -68,6 +68,11 @@ public class SiteQueries {
         return Set.copyOf(user.siteIds());
     }
 
+    /** The given sites that exist, active or not, sorted by code (names for the PDF, F6). */
+    public List<Site> byIds(Collection<Long> ids) {
+        return ids.isEmpty() ? List.of() : sites.findByIds(ids, null);
+    }
+
     /** Which of the given ids are existing, active sites (BR-13: only those can be "missing"). */
     public Set<Long> activeAmong(Collection<Long> ids) {
         return ids.isEmpty() ? Set.of() : sites.activeIdsAmong(ids);

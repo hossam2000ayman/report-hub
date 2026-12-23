@@ -53,6 +53,7 @@ Never a stack trace. `errors[]` appears for validation problems only.
 | 413 | `FILE_TOO_LARGE` | File > 10 MB (BR-02), or an xlsx that unpacks to too much (`reason: TOO_MUCH_DATA`), or company logo > 1 MB (F2) |
 | 415 | `UNSUPPORTED_FILE_TYPE` | Not a real `.xlsx`/`.csv` by its bytes and name (BR-02), with a `reason` (below); logo not a real PNG/JPEG by its bytes (F2) |
 | 422 | `UPLOAD_VALIDATION_FAILED` | Any row/header error; `errors[]` has every error (BR-02, BR-03, BR-10) |
+| 429 | `REPORT_IN_PROGRESS` | A report of this user is still being prepared, or two are running in the app (spec F6 D-2); `Retry-After: 5` |
 | 429 | `TOO_MANY_ATTEMPTS` | 5 failed sign-ins for the same email + IP in 15 min; `Retry-After` header in seconds (threat model) |
 | 500 | `INTERNAL_ERROR` | Unexpected; logged with the request ID |
 | 503 | `SERVER_BUSY` | Too many files are being checked at once (memory budget); `Retry-After` in seconds |
