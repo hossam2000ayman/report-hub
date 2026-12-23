@@ -19,8 +19,8 @@ const router = createRouter({
     },
     {
       path: '/',
-      name: 'home',
-      component: () => import('@/views/HomeView.vue'),
+      name: 'home', // S-02 dashboard (spec F5 §4), every signed-in role
+      component: () => import('@/views/DashboardView.vue'),
     },
     {
       path: '/users',
