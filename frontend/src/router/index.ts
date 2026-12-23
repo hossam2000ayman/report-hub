@@ -52,6 +52,11 @@ const router = createRouter({
       meta: { roles: ['ADMIN'] },
     },
     {
+      path: '/reports',
+      name: 'reports',
+      component: () => import('@/views/ReportsView.vue'), // every role (spec F6 §4)
+    },
+    {
       path: '/thresholds',
       name: 'thresholds',
       component: () => import('@/views/ThresholdsView.vue'), // every role reads; admins edit (F7)

@@ -255,4 +255,18 @@ describe('Dashboard S-02 (spec F5 §4)', () => {
     expect(wrapper.find('[data-test="by-site-empty"]').exists()).toBe(true)
     expect(dashboardCalls(calls)).toHaveLength(1) // the KPI picker needs no new request
   })
+
+  it('US12_exportPdfKeepsTheDashboardFilters', async () => {
+    const { wrapper } = await open({ path: '/?templateId=10&from=2026-01&to=2026-03&siteIds=2' })
+
+    const href = wrapper.get('[data-test="export-pdf"]').attributes('href')!
+    expect(href.startsWith('/reports?')).toBe(true)
+    const query = new URLSearchParams(href.split('?')[1])
+    expect(Object.fromEntries(query)).toEqual({
+      templateId: '10',
+      from: '2026-01',
+      to: '2026-03',
+      siteIds: '2',
+    })
+  })
 })
