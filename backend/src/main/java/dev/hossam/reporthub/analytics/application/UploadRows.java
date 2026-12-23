@@ -1,6 +1,8 @@
 package dev.hossam.reporthub.analytics.application;
 
+import java.time.YearMonth;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Consumer;
 
 /**
@@ -12,6 +14,12 @@ public interface UploadRows {
 
     /** The active uploads of a template, one per site and month (BR-01). */
     List<UploadRef> activeUploads(long templateId);
+
+    /**
+     * BR-13: the sites that have an active upload of this template for this month. Asked here, on
+     * the port, because analytics can't depend on ingestion (ingestion depends on analytics).
+     */
+    Set<Long> sitesWithActiveUpload(long templateId, YearMonth month);
 
     /**
      * Streams the rows of one upload in row order.

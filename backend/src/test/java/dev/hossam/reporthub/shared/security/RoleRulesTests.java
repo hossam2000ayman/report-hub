@@ -153,6 +153,11 @@ class RoleRulesTests {
         "ADMIN,     POST,   /api/sites,           400",
         "VIEWER,    PUT,    /api/sites/1,         403",
         "UPLOADER,  PUT,    /api/sites/1,         403",
+        // dashboard (F5): every role is let in; 400 = in, then the missing filters are refused
+        "anonymous, GET,    /api/dashboard,       401",
+        "VIEWER,    GET,    /api/dashboard,       400",
+        "UPLOADER,  GET,    /api/dashboard,       400",
+        "ADMIN,     GET,    /api/dashboard,       400",
         "anonymous, PUT,    /api/me/password,     401",
         "VIEWER,    PUT,    /api/me/password,     400",
         "UPLOADER,  PUT,    /api/me/password,     400",

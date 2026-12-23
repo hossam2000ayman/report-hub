@@ -580,12 +580,24 @@ paths:
             items: { type: integer, format: int64 }
       responses:
         '200':
-          description: Dashboard data
+          description: Dashboard data, limited to the sites the user may see (BR-05)
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Dashboard' }
-        '400': { $ref: '#/components/responses/ValidationFailed' }
-        '403': { $ref: '#/components/responses/Forbidden' }
+        '400':
+          description: >-
+            VALIDATION_FAILED; field codes templateId REQUIRED, from/to REQUIRED or INVALID, from FROM_AFTER_TO,
+            to PERIOD_TOO_LONG (over 36 months) or FUTURE_MONTH, siteIds TOO_MANY (over 1,000) or UNKNOWN_ID (admin)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403':
+          description: SITE_NOT_ASSIGNED; a requested site isn't one of the user's (unknown ids get the same answer)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '404': { $ref: '#/components/responses/NotFound' }
 
   # ---------------- reports (F6, US-12) ----------------
   /reports:
@@ -973,22 +985,30 @@ components:
     # ---- dashboard ----
     KpiCard:
       type: object
-      required: [kpiId, kpiCode, nameEn, nameAr, severity]
+      required: [kpiId, kpiCode, nameEn, nameAr, value, severity, threshold]
       properties:
         kpiId: { type: integer, format: int64 }
         kpiCode: { type: string }
         nameEn: { type: string }
         nameAr: { type: string }
         unit: { type: string }
-        value: { type: ['number', 'null'], description: 'Across the chosen sites and period; null if no data' }
+        value:
+          type: ['number', 'null']
+          description: 'Across the chosen sites and period, rolled up exactly (spec F5 D-1); null if no data'
         severity: { $ref: '#/components/schemas/Severity' }
+        threshold:
+          description: The KPI's limits, for threshold lines on the charts; null if none
+          oneOf:
+            - $ref: '#/components/schemas/ThresholdInput'
+            - type: 'null'
     TrendPoint:
       type: object
-      required: [kpiId, month, value]
+      required: [kpiId, month, value, severity]
       properties:
         kpiId: { type: integer, format: int64 }
         month: { $ref: '#/components/schemas/Month' }
-        value: { type: number }
+        value: { type: number, description: All chosen sites in this month; months without data have no point }
+        severity: { $ref: '#/components/schemas/Severity' }
     SiteValue:
       type: object
       required: [kpiId, siteId, value, severity]
@@ -1009,29 +1029,39 @@ components:
         severity: { type: string, enum: [WARNING, CRITICAL] }
     Dashboard:
       type: object
-      required: [kpis, trend, bySite, alerts, missing]
+      required: [kpis, trend, bySite, alerts, totalAlerts, missing]
       properties:
         kpis:
           type: array
           items: { $ref: '#/components/schemas/KpiCard' }
         trend:
           type: array
+          description: Per KPI, months in order
           items: { $ref: '#/components/schemas/TrendPoint' }
         bySite:
           type: array
+          description: Per KPI, one entry per site with data in the period
           items: { $ref: '#/components/schemas/SiteValue' }
         alerts:
           type: array
+          description: 'Newest month first, critical first; at most 200 (spec F5 D-4)'
           items: { $ref: '#/components/schemas/Alert' }
+        totalAlerts: { type: integer, format: int64, description: 'All alerts in the period, also those not listed' }
         missing:
-          type: object
-          required: [month, siteIds]
-          description: Last complete month in the period and the assigned sites with no active upload (BR-13)
-          properties:
-            month: { $ref: '#/components/schemas/Month' }
-            siteIds:
-              type: array
-              items: { type: integer, format: int64 }
+          description: >-
+            Last complete month in the period and the active assigned sites with no active upload (BR-13);
+            null when no month of the period is over yet
+          oneOf:
+            - $ref: '#/components/schemas/MissingUploads'
+            - type: 'null'
+    MissingUploads:
+      type: object
+      required: [month, siteIds]
+      properties:
+        month: { $ref: '#/components/schemas/Month' }
+        siteIds:
+          type: array
+          items: { type: integer, format: int64 }
 
     # ---- reports ----
     ReportRequest:
