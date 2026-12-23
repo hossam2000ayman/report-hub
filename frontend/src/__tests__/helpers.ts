@@ -66,10 +66,40 @@ export function freshPinia() {
   return pinia
 }
 
-export function mountWith(component: Component, router: Router = testRouter()) {
+export function mountWith(
+  component: Component,
+  router: Router = testRouter(),
+  options: { props?: Record<string, unknown> } = {},
+) {
   const pinia = freshPinia()
   const wrapper = mount(component, {
-    global: { plugins: [pinia, router, i18n, [PrimeVue, { theme: 'none' }]] },
+    props: options.props,
+    global: {
+      plugins: [pinia, router, i18n, [PrimeVue, { theme: 'none' }]],
+      // Dialogs teleport to <body>; render them in place so the wrapper can find their content.
+      stubs: { teleport: true },
+    },
   })
   return { wrapper, router, pinia }
+}
+
+export const SITES = [
+  { id: 1, code: 'WH-01', nameEn: 'Warehouse 01', nameAr: 'مستودع 01', active: true },
+  { id: 2, code: 'WH-02', nameEn: 'Warehouse 02', nameAr: 'مستودع 02', active: true },
+  { id: 9, code: 'WH-09', nameEn: 'Warehouse 09', nameAr: 'مستودع 09', active: false },
+]
+
+export const ADMIN_ME = { ...ME, id: 100, displayName: 'Boss', role: 'ADMIN', siteIds: [] }
+
+export function userRow(overrides: Record<string, unknown> = {}) {
+  return {
+    id: 7,
+    email: 'omar@acme.test',
+    displayName: 'Omar',
+    role: 'UPLOADER',
+    active: true,
+    siteIds: [1, 2],
+    createdAt: '2026-12-01T08:00:00Z',
+    ...overrides,
+  }
 }

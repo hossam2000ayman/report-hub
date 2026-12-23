@@ -33,7 +33,7 @@
 | F1.2 | Role matrix (deny by default, `@PreAuthorize`), `PASSWORD_CHANGE_REQUIRED` + `PUT /me/password`, login rate limit (`TOO_MANY_ATTEMPTS`); role-by-endpoint tests | 5 | | 🔍 in review: PR #11 (1/3 role rules) + 2/3 temporary password + 3/3 rate limit |
 | F1.3 | V3 audit log; users admin API (list paged / create / update / reset password), deactivate/role/site change ends sessions (BR-14, D-7), `SELF_CHANGE_NOT_ALLOWED` (D-6), audit entries (BR-09); read-only `GET /sites` (D-1) | 5 | | 🔍 in review: F1.3a audit + sites (read), F1.3b users admin |
 | F1.4 | Frontend: S-01 sign-in, auth store, route guards, change-password page, AR/EN switch, app shell (RTL layout) | 6 | | 🔍 in review: sign-in, change password, app shell (PrimeVue 4.5, ADR-008) |
-| F1.5 | Frontend: S-06 users list, create/edit dialog, role + site assignment | 5 | | ☐ |
+| F1.5 | Frontend: S-06 users list, create/edit dialog, role + site assignment | 5 | | 🔍 in review: users table, create/edit, reset password |
 
 ## F2 — Sites & company settings (US-03, US-17 · BR-05, BR-08)
 
