@@ -43,6 +43,7 @@ Never a stack trace. `errors[]` appears for validation problems only.
 | 403 | `ACCESS_DENIED` | Role not allowed for this endpoint |
 | 403 | `SITE_NOT_ASSIGNED` | User not assigned to the site (BR-05) |
 | 403 | `CSRF_INVALID` | Missing or wrong CSRF token |
+| 403 | `DEMO_RESTRICTED` | On the public demo only (NFR-06): changing a password, resetting one, editing a user, creating an admin |
 | 403 | `PASSWORD_CHANGE_REQUIRED` | User with a temporary password calls anything except `GET /api/me`, `PUT /api/me/password` or `POST /api/auth/logout` |
 | 404 | `NOT_FOUND` | Resource doesn't exist (or isn't visible to the user) |
 | 409 | `DUPLICATE` | Unique value taken (site code, user email, KPI code) |

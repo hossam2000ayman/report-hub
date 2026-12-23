@@ -72,4 +72,43 @@ describe('S-01 sign in (spec F1 §4)', () => {
 
     expect(wrapper.get('[data-test="error"]').text()).toContain("Can't reach the server")
   })
+
+  it('NFR06_demoBannerSignsInWithOneClick', async () => {
+    const calls = stubServer(async (request, path) => {
+      if (path === '/api/demo')
+        return json(200, {
+          accounts: [
+            { email: 'uploader@demo.reporthub.dev', role: 'UPLOADER' },
+            { email: 'viewer@demo.reporthub.dev', role: 'VIEWER' },
+          ],
+          password: 'public-demo-123',
+          resetsAt: '03:00',
+          timezone: 'Africa/Cairo',
+        })
+      if (path === '/api/auth/login') return json(200, { ...ME, role: 'VIEWER' })
+      return json(200, ME)
+    })
+    const router = testRouter()
+    await router.push('/sign-in')
+    const { wrapper } = mountWith(SignInView, router)
+    await flushPromises()
+
+    expect(wrapper.get('[data-test="demo-banner"]').text()).toContain('resets every night at 03:00')
+    expect(wrapper.find('[data-test="demo-admin"]').exists()).toBe(false) // never offered
+    await wrapper.get('[data-test="demo-viewer"]').trigger('click')
+    await flushPromises()
+
+    const login = calls.find((c) => new URL(c.url).pathname === '/api/auth/login')!
+    expect(await login.clone().json()).toEqual({
+      email: 'viewer@demo.reporthub.dev',
+      password: 'public-demo-123',
+    })
+    expect(router.currentRoute.value.name).toBe('home')
+  })
+
+  it('NFR06_noBannerOutsideTheDemo', async () => {
+    const { wrapper } = await signInWith(() => problem(404, 'NOT_FOUND'))
+
+    expect(wrapper.find('[data-test="demo-banner"]').exists()).toBe(false)
+  })
 })

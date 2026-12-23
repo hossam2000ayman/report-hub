@@ -373,6 +373,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/demo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Demo accounts for the sign-in banner; public; 404 outside the demo and local profiles */
+        get: operations["getDemoInfo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/reports": {
         parameters: {
             query?: never;
@@ -709,6 +726,18 @@ export interface components {
         MissingUploads: {
             month: components["schemas"]["Month"];
             siteIds: number[];
+        };
+        DemoInfo: {
+            accounts: {
+                email: string;
+                role: components["schemas"]["Role"];
+            }[];
+            /** @description The public demo password (by design, NFR-06) */
+            password: string;
+            /** @example 03:00 */
+            resetsAt: string;
+            /** @example Africa/Cairo */
+            timezone: string;
         };
         ReportRequest: {
             /** Format: int64 */
@@ -1620,6 +1649,27 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getDemoInfo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The public demo accounts (never the admin) and the nightly reset time */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemoInfo"];
                 };
             };
             404: components["responses"]["NotFound"];

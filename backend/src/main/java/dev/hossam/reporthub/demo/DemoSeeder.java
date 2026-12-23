@@ -114,6 +114,11 @@ class DemoSeeder implements ApplicationRunner {
             Map<String, Long> warehouses,
             Map<String, Long> branches) {}
 
+    /** The company time zone (the reset runs and is shown in it). */
+    java.time.ZoneId zone() {
+        return company.zone();
+    }
+
     static void refuseProd(Environment environment) {
         if (environment.acceptsProfiles(Profiles.of("prod"))) {
             throw new IllegalStateException(
@@ -214,11 +219,24 @@ class DemoSeeder implements ApplicationRunner {
                 rows);
     }
 
+    /**
+     * The admin's own secret; without one a random password nobody knows, so publishing the demo
+     * password never grants ADMIN (security review H3).
+     */
+    private String adminPassword() {
+        if (properties.hasAdminPassword()) {
+            return properties.adminPassword();
+        }
+        log.info("Demo admin has a random password: set DEMO_ADMIN_PASSWORD to sign in as admin.");
+        byte[] random = new byte[24];
+        new java.security.SecureRandom().nextBytes(random);
+        return java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(random);
+    }
+
     /** Company, users, sites, templates and thresholds: all or nothing. */
     private Setup setUp() {
         long adminId =
-                accounts.create(
-                        ADMIN_EMAIL, "Demo Admin", Roles.ADMIN, Set.of(), properties.password());
+                accounts.create(ADMIN_EMAIL, "Demo Admin", Roles.ADMIN, Set.of(), adminPassword());
         company.update(
                 adminId, new CompanyInput("Acme Facilities", "أكمي للمرافق", "Africa/Cairo"));
         Map<String, Long> warehouses = createSites(adminId, DemoStory.WAREHOUSES);

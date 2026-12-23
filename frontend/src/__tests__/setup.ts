@@ -14,3 +14,8 @@ if (!window.matchMedia) {
     dispatchEvent: () => false,
   })
 }
+
+// The demo banner info is asked once per page load (api/demo.ts); each test is a new "page".
+import { afterEach } from 'vitest'
+import { forgetDemoInfo } from '@/api/demo'
+afterEach(() => forgetDemoInfo())

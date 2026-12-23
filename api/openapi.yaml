@@ -29,6 +29,8 @@ tags:
     description: KPI cards, trends, alerts and missing uploads (F5)
   - name: reports
     description: Arabic/English PDF reports (F6)
+  - name: demo
+    description: The public demo's sign-in banner (H3, NFR-06); only exists in the demo profiles
 
 security:
   - session: []
@@ -617,6 +619,21 @@ paths:
               schema: { $ref: '#/components/schemas/Problem' }
         '404': { $ref: '#/components/responses/NotFound' }
 
+  # ---------------- demo (H3, NFR-06) ----------------
+  /demo:
+    get:
+      tags: [demo]
+      operationId: getDemoInfo
+      summary: Demo accounts for the sign-in banner; public; 404 outside the demo and local profiles
+      security: []
+      responses:
+        '200':
+          description: The public demo accounts (never the admin) and the nightly reset time
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DemoInfo' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
   # ---------------- reports (F6, US-12) ----------------
   /reports:
     post:
@@ -1117,6 +1134,23 @@ components:
         siteIds:
           type: array
           items: { type: integer, format: int64 }
+
+    # ---- demo ----
+    DemoInfo:
+      type: object
+      required: [accounts, password, resetsAt, timezone]
+      properties:
+        accounts:
+          type: array
+          items:
+            type: object
+            required: [email, role]
+            properties:
+              email: { type: string }
+              role: { $ref: '#/components/schemas/Role' }
+        password: { type: string, description: 'The public demo password (by design, NFR-06)' }
+        resetsAt: { type: string, examples: ['03:00'] }
+        timezone: { type: string, examples: ['Africa/Cairo'] }
 
     # ---- reports ----
     ReportRequest:
