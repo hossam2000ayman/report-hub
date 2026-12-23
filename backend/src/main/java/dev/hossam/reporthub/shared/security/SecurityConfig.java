@@ -47,6 +47,11 @@ public class SecurityConfig {
                                                     AdminEndpoints.method(endpoint),
                                                     AdminEndpoints.pattern(endpoint))
                                             .hasRole(Roles.ADMIN));
+                            // Uploads: refused for VIEWERs before Tomcat hands the 10 MB body to
+                            // the
+                            // app (spec F4 §3 order: role before file).
+                            auth.requestMatchers(HttpMethod.POST, "/api/uploads")
+                                    .hasAnyRole(Roles.UPLOADER, Roles.ADMIN);
                             auth.requestMatchers("/actuator/health", "/actuator/health/**")
                                     .permitAll()
                                     .requestMatchers(HttpMethod.POST, "/api/auth/login")

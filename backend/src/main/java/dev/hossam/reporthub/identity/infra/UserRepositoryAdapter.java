@@ -46,6 +46,16 @@ class UserRepositoryAdapter implements UserRepository {
     }
 
     @Override
+    public java.util.Map<Long, String> displayNames(java.util.Collection<Long> ids) {
+        java.util.Map<Long, String> names = new java.util.HashMap<>();
+        if (!ids.isEmpty()) {
+            jpa.findAllById(ids)
+                    .forEach(e -> names.put(e.toDomain().id(), e.toDomain().displayName()));
+        }
+        return names;
+    }
+
+    @Override
     public UserPage findPage(int page, int size, UserSort sort) {
         Sort.Direction direction = sort.ascending() ? Sort.Direction.ASC : Sort.Direction.DESC;
         // The id tie-breaker keeps pages stable when several users share a name.

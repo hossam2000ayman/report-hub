@@ -90,15 +90,16 @@ final class XlsxRowReader {
         try {
             requireWorkbook(pkg);
             XSSFReader reader = new XSSFReader(pkg);
-            boolean date1904 = date1904(reader);
-            List<String> strings = sharedStrings(reader);
-            boolean[] dateStyles = dateStyles(reader);
+            Runnable checkpoint = sink::checkpoint;
+            boolean date1904 = date1904(reader, checkpoint);
+            List<String> strings = sharedStrings(reader, checkpoint);
+            boolean[] dateStyles = dateStyles(reader, checkpoint);
             Iterator<InputStream> sheets = reader.getSheetsData(); // in workbook order (BR-02)
             if (!sheets.hasNext()) {
                 return; // no sheet: the validator reports every header as missing
             }
             try (InputStream sheet = sheets.next()) {
-                parse(sheet, new SheetHandler(sink, strings, dateStyles, date1904));
+                parse(checkpoint, sheet, new SheetHandler(sink, strings, dateStyles, date1904));
             } catch (Stop stop) {
                 // the sink has seen enough rows
             }
@@ -175,7 +176,7 @@ final class XlsxRowReader {
         return false;
     }
 
-    private static void parse(InputStream xml, DefaultHandler handler)
+    private static void parse(Runnable checkpoint, InputStream xml, DefaultHandler handler)
             throws IOException, SAXException {
         XMLReader parser;
         try {
@@ -194,7 +195,8 @@ final class XlsxRowReader {
                                 .newDecoder()
                                 .onMalformedInput(CodingErrorAction.REPORT)
                                 .onUnmappableCharacter(CodingErrorAction.REPORT));
-        InputSource source = new InputSource(new ReaderLimits.XmlTagLimit(withoutBom(text)));
+        InputSource source =
+                new InputSource(new ReaderLimits.XmlTagLimit(withoutBom(text), checkpoint));
         parser.parse(source);
     }
 
@@ -220,11 +222,12 @@ final class XlsxRowReader {
 
     // ---- workbook.xml: the 1904 date system (old Mac workbooks) ----
 
-    private static boolean date1904(XSSFReader reader)
+    private static boolean date1904(XSSFReader reader, Runnable checkpoint)
             throws IOException, SAXException, OpenXML4JException {
         boolean[] flag = {false};
         try (InputStream xml = reader.getWorkbookData()) {
             parse(
+                    checkpoint,
                     xml,
                     new DefaultHandler() {
                         @Override
@@ -249,7 +252,8 @@ final class XlsxRowReader {
 
     // ---- sharedStrings.xml: the texts that string cells point to ----
 
-    private List<String> sharedStrings(XSSFReader reader) throws IOException, SAXException {
+    private List<String> sharedStrings(XSSFReader reader, Runnable checkpoint)
+            throws IOException, SAXException {
         InputStream xml;
         try {
             xml = reader.getSharedStringsData();
@@ -262,7 +266,7 @@ final class XlsxRowReader {
         SharedStringsHandler handler =
                 new SharedStringsHandler(maxSharedStrings, maxSharedStringChars);
         try (xml) {
-            parse(xml, handler);
+            parse(checkpoint, xml, handler);
         }
         return handler.strings;
     }
@@ -317,7 +321,8 @@ final class XlsxRowReader {
 
     // ---- styles.xml: which cell formats are dates ----
 
-    private static boolean[] dateStyles(XSSFReader reader) throws IOException, SAXException {
+    private static boolean[] dateStyles(XSSFReader reader, Runnable checkpoint)
+            throws IOException, SAXException {
         InputStream xml;
         try {
             xml = reader.getStylesData();
@@ -329,7 +334,7 @@ final class XlsxRowReader {
         }
         StylesHandler handler = new StylesHandler();
         try (xml) {
-            parse(xml, handler);
+            parse(checkpoint, xml, handler);
         }
         boolean[] dates = new boolean[handler.formatIds.size()];
         for (int i = 0; i < dates.length; i++) {
@@ -419,16 +424,26 @@ final class XlsxRowReader {
                         throw new Limit(Reason.DAMAGED); // more rows than Excel itself allows
                     }
                     Integer r = integer(attrs.getValue("r"));
-                    rowNo = r != null ? r : rowNo + 1; // "r" is optional; then rows are consecutive
+                    int next =
+                            r != null ? r : rowNo + 1; // "r" is optional; then rows are consecutive
+                    if (next <= rowNo) {
+                        // Excel writes rows in order, each once; a repeat would also collide in
+                        // storage
+                        throw new Limit(Reason.DAMAGED);
+                    }
+                    rowNo = next;
                     cells.clear();
                     column = -1;
                 }
                 case "c" -> {
                     String ref = attrs.getValue("r");
-                    column = ref != null ? columnIndex(ref) : column + 1;
-                    if (column < 0) {
+                    int next = ref != null ? columnIndex(ref) : column + 1;
+                    // Excel writes a row's cells left to right, each once: so a row holds at most
+                    // 16,384 cell elements, and a repeat can't make a row cost more
+                    if (next < 0 || next <= column || next >= EXCEL_COLUMNS) {
                         throw new Limit(Reason.DAMAGED);
                     }
+                    column = next;
                     String t = attrs.getValue("t");
                     type = t == null ? "n" : t;
                     Integer s = integer(attrs.getValue("s"));

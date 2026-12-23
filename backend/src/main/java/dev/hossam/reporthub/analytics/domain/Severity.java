@@ -1,8 +1,10 @@
 package dev.hossam.reporthub.analytics.domain;
 
 import java.math.BigDecimal;
+import org.springframework.modulith.NamedInterface;
 
 /** BR-06: how bad one KPI value is. A value that is not OK is an alert. */
+@NamedInterface("model")
 public enum Severity {
     OK,
     WARNING,

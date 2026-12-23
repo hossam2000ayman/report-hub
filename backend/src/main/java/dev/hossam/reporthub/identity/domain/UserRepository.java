@@ -16,6 +16,9 @@ public interface UserRepository {
 
     long count();
 
+    /** Display names by user id; unknown ids are absent. */
+    java.util.Map<Long, String> displayNames(java.util.Collection<Long> ids);
+
     /** Page {@code page} (0-based) of {@code size} users in the given order, ties broken by id. */
     UserPage findPage(int page, int size, UserSort sort);
 }

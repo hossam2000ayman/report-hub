@@ -100,6 +100,55 @@ public class ApiClient {
         });
     }
 
+    /**
+     * A multipart POST like the upload form: text fields plus one file part.
+     *
+     * @param withCsrf {@code false} to forge a request from another website
+     */
+    public Response postFile(
+            String path,
+            Map<String, String> fields,
+            String part,
+            String fileName,
+            byte[] bytes,
+            String type,
+            boolean withCsrf) {
+        var form = new org.springframework.util.LinkedMultiValueMap<String, Object>();
+        fields.forEach(form::add);
+        if (bytes != null) {
+            var file =
+                    new org.springframework.core.io.ByteArrayResource(bytes) {
+                        @Override
+                        public String getFilename() {
+                            return fileName;
+                        }
+                    };
+            var partHeaders = new HttpHeaders();
+            partHeaders.setContentType(MediaType.parseMediaType(type));
+            form.add(part, new org.springframework.http.HttpEntity<>(file, partHeaders));
+        }
+        var request =
+                http.method(HttpMethod.POST)
+                        .uri(URI.create(baseUrl).resolve(path))
+                        .contentType(MediaType.MULTIPART_FORM_DATA)
+                        .body(form);
+        this.headers.forEach(request::header);
+        if (!cookies.isEmpty()) {
+            request.header(HttpHeaders.COOKIE, cookieHeader());
+        }
+        if (withCsrf && cookies.containsKey("XSRF-TOKEN")) {
+            request.header("X-XSRF-TOKEN", cookies.get("XSRF-TOKEN"));
+        }
+        return request.exchange((req, res) -> {
+            byte[] body = res.getBody().readAllBytes();
+            remember(res.getHeaders().getOrEmpty(HttpHeaders.SET_COOKIE));
+            return new Response(
+                    res.getStatusCode().value(),
+                    res.getHeaders(),
+                    new String(body, StandardCharsets.UTF_8));
+        });
+    }
+
     /** A GET that keeps the raw bytes of the answer (images, files). */
     public byte[] getBytes(String path) {
         var request = http.method(HttpMethod.GET).uri(URI.create(baseUrl).resolve(path));
