@@ -123,3 +123,21 @@ One entry per session (template in `../../00-ai-native-sdlc-tutor-roadmap.md` §
      (`reWriteBatchedInserts=true`), KPIs, audit, 422 body with `totalErrors`/`truncated`, `reason` on 415, and a
      limit on concurrent file checks (memory when several big uploads arrive at once).
   3. F4.4 list + history, F4.5 upload screen, then the F4 review stop and PRs.
+
+## Session — 2026-12-23 — F4 finished (F4.3b, F4.4, F4.5) in autopilot
+- Done: open security item fixed first (xlsx parts read as strict UTF-8 characters), then F4.3b `POST /api/uploads`
+  (check order of spec §3, two passes, supersede, batch insert, KPIs, audit, 422 with totals, 415/413 reasons,
+  concurrency gate), F4.4 list + history, F4.5 upload screen (pickers, replace warning, drag-and-drop, progress,
+  translated error table, history; AR/EN). Backend all green incl. memoryTest; frontend 96 tests.
+- Security review: 8 more findings on the readers and the use case, all valid, all fixed with tests: comments /
+  CDATA / processing instructions in xlsx parts, a strict XML declaration, repeated or backwards rows and cells,
+  the template assignment re-checked under the lock, PostgreSQL error details off, a 60 s check budget enforced
+  inside the readers, one check per user at a time.
+- Decisions: upload progress with XMLHttpRequest (fetch has none, D-10); Tomcat max-swallow-size 12 MB so a
+  slightly-too-big file gets a clean 413; new codes SERVER_BUSY (503) and TEMPLATE_NOT_ASSIGNED; `reason` on
+  415/413; identity.UserNames and analytics Severity exposed as single named types.
+- Browser check (local): valid Arabic CSV accepted, CSV with 3 errors rejected with translated rows and nothing
+  saved, corrected file replaced version 1 (history, KPIs and audit checked in the database), Windows-1256 CSV
+  refused with the "save as CSV UTF-8" hint. Fixed one bidi bug found there (Arabic times in the history table).
+- Local data: template "Climate (demo)" (id 2) on WH-01 with two November uploads.
+- Next: review F4 (PRs), then F5 dashboard.

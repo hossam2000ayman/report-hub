@@ -61,7 +61,7 @@
 | F4.3a | Migrations V6–V7 (`kpi_value` with roll-up parts); analytics KPI accumulators + severity (domain); `KpiService`; `UploadRows` port (spec D-9) | 3 | | in review |
 | F4.3b | Upload use case: two passes, supersede old (BR-01), batch insert rows, KPIs, audit; `POST /api/uploads` (201 / 422) | 4 | | in review |
 | F4.4 | Uploads list (paged) + history API (US-08) | 3 | | in review |
-| F4.5 | Frontend: S-03 upload (site/template/month, drag-drop, progress, full error list, history) | 6 | | ☐ |
+| F4.5 | Frontend: S-03 upload (site/template/month, drag-drop, progress, full error list, history) | 6 | | in review |
 
 ## F5 — Dashboard (US-09…US-11 · BR-05, BR-13 · NFR-01) — **risk #3** · spec: `docs/specs/F5-dashboard.md`
 
