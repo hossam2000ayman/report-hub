@@ -36,7 +36,8 @@
   "shell": {
     "menu": "Main menu",
     "home": "Home",
-    "signedInAs": "Signed in as {name}"
+    "signedInAs": "Signed in as {name}",
+    "upload": "Upload"
   },
   "home": {
     "welcome": "Welcome, {name}",
@@ -146,7 +147,11 @@
     "saved": "Company settings were saved.",
     "logoSaved": "The logo was saved."
   },
-  "columnType": { "NUMBER": "Number", "DATE": "Date", "TEXT": "Text" },
+  "columnType": {
+    "NUMBER": "Number",
+    "DATE": "Date",
+    "TEXT": "Text"
+  },
   "aggregation": {
     "AVG": "Average",
     "MIN": "Minimum",
@@ -176,11 +181,18 @@
     "FILE_TOO_LARGE": "The file is too large.",
     "UNSUPPORTED_FILE_TYPE": "Only PNG or JPEG images are allowed.",
     "TEMPLATE_LOCKED": "Columns can't change after the first upload. Copy it as a new template instead.",
-    "UNKNOWN": "Something went wrong. Please try again."
+    "UNKNOWN": "Something went wrong. Please try again.",
+    "SITE_NOT_ASSIGNED": "This site isn't assigned to you.",
+    "SITE_INACTIVE": "This site is deactivated and can't receive uploads.",
+    "TEMPLATE_NOT_ASSIGNED": "This template isn't assigned to this site.",
+    "SERVER_BUSY": "Many files are being checked right now. Try again in a moment.",
+    "UPLOAD_VALIDATION_FAILED": "Nothing was saved. Fix these errors and upload again."
   },
   "fieldErrors": {
     "byField": {
-      "newPassword": { "TOO_LONG": "Too long (at most 72 bytes; an Arabic letter counts as 2)." },
+      "newPassword": {
+        "TOO_LONG": "Too long (at most 72 bytes; an Arabic letter counts as 2)."
+      },
       "temporaryPassword": {
         "TOO_LONG": "Too long (at most 72 bytes; an Arabic letter counts as 2)."
       }
@@ -209,6 +221,77 @@
     "UNKNOWN_TIME_ZONE": "Choose a region time zone such as Africa/Cairo.",
     "IMAGE_TOO_LARGE": "The image is too large (max 2000 × 2000 pixels).",
     "UNKNOWN_OR_INACTIVE_SITE": "Some of these sites don't exist or are deactivated.",
-    "NotBlank": "This field is required."
+    "NotBlank": "This field is required.",
+    "FUTURE_MONTH": "A future month can't be uploaded.",
+    "INVALID": "This value is invalid."
+  },
+  "upload": {
+    "title": "Upload a file",
+    "site": "Site",
+    "template": "Template",
+    "month": "Month",
+    "chooseSite": "Choose a site",
+    "chooseTemplate": "Choose a template",
+    "noSites": "You have no active sites to upload for. Ask an admin to assign one.",
+    "noTemplates": "No template is assigned to this site yet.",
+    "drop": "Drop your .xlsx or .csv file here, or choose a file",
+    "choose": "Choose file",
+    "chosen": "Chosen: {name} ({size})",
+    "remove": "Remove file",
+    "limits": ".xlsx or .csv, at most 10 MB and 50,000 rows.",
+    "downloadTemplate": "Download the empty template",
+    "send": "Upload",
+    "sending": "Uploading… {percent}%",
+    "checking": "Checking the file…",
+    "accepted": "Accepted: {rows} rows, version {version}.",
+    "replaced": "It replaced version {version}; the old version stays in history.",
+    "replaceWarning": "A file for this month exists (version {version}, by {name}, {time}). Uploading replaces it; the old version stays in history.",
+    "rejected": "Nothing was saved. Fix these errors and upload again.",
+    "truncated": "Showing the first {shown} of {total} errors.",
+    "errorCount": "{total} errors",
+    "row": "Row",
+    "column": "Column",
+    "problem": "Problem",
+    "value": "Value",
+    "allColumns": "All columns",
+    "wrongType": "Choose an .xlsx or .csv file.",
+    "tooBig": "The file is larger than 10 MB.",
+    "alerts": "Alerts in this upload",
+    "history": "Versions of this month",
+    "version": "Version",
+    "status": "Status",
+    "rows": "Rows",
+    "by": "By",
+    "at": "Uploaded at",
+    "noHistory": "Nothing uploaded for this month yet.",
+    "statusACTIVE": "Active",
+    "statusSUPERSEDED": "Replaced",
+    "severityWARNING": "Warning",
+    "severityCRITICAL": "Critical"
+  },
+  "rowErrors": {
+    "NOT_A_NUMBER": "must be a number",
+    "NOT_A_DATE": "must be a date like 2026-10-31",
+    "REQUIRED": "is required",
+    "BELOW_MIN": "must be at least {min}",
+    "ABOVE_MAX": "must be at most {max}",
+    "DATE_OUTSIDE_MONTH": "date must be inside {month}",
+    "TEXT_TOO_LONG": "must be at most 500 characters",
+    "EXTRA_VALUE": "a value in a column without a header",
+    "HEADER_MISSING": "column is missing",
+    "HEADER_UNKNOWN": "column isn't in the template",
+    "HEADER_DUPLICATE": "column appears twice",
+    "TOO_MANY_ROWS": "the file has more than 50,000 rows",
+    "NO_ROWS": "the file has no data rows",
+    "WRONG_DELIMITER": "columns must be separated by commas (save as \"CSV UTF-8\")"
+  },
+  "uploadReasons": {
+    "WRONG_TYPE": "This isn't a real .xlsx or .csv file. Upload an Excel workbook or a \"CSV UTF-8\" file.",
+    "OLD_OR_ENCRYPTED": "This is an old Excel file (.xls) or a password-protected workbook. Save it as an Excel Workbook (.xlsx) without a password.",
+    "STRICT_OOXML": "This workbook is saved as \"Strict Open XML\". Save it as a normal Excel Workbook (.xlsx).",
+    "DAMAGED": "The file is damaged. Open it in Excel, save it again and retry.",
+    "BAD_ENCODING": "The CSV isn't UTF-8. In Excel, save it as \"CSV UTF-8\".",
+    "TOO_MANY_COLUMNS": "The file has values in more than 1,024 columns. Remove the extra columns.",
+    "TOO_MUCH_DATA": "The file holds too much data to check. Split it into smaller files."
   }
 }

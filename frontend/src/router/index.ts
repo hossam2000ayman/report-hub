@@ -29,6 +29,12 @@ const router = createRouter({
       meta: { roles: ['ADMIN'] }, // spec F1 §5: ADMIN only (the server checks too)
     },
     {
+      path: '/upload',
+      name: 'upload',
+      component: () => import('@/views/UploadView.vue'),
+      meta: { roles: ['UPLOADER', 'ADMIN'] }, // US-06; the server checks too (BR-05)
+    },
+    {
       path: '/templates',
       name: 'templates',
       component: () => import('@/views/TemplatesView.vue'),

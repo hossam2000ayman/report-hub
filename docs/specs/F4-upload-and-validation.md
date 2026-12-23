@@ -1,6 +1,6 @@
 # Spec F4 — Upload & validation
 
-- **Release:** 1.0     **Status:** Approved (2026-12-18)
+- **Release:** 1.0     **Status:** In review (built 2026-12-23; approved 2026-12-18)
 - **Traces to:** G-1, G-2 · US-06, US-07, US-08 · BR-01, BR-02, BR-03, BR-04, BR-05, BR-06, BR-07, BR-08, BR-09, BR-10,
   BR-11 · NFR-02, NFR-03 · S-03 · ADR-001, ADR-004
 - **Sources:** business doc v0.2 §5 F4 (+ risk ranking #1), architecture §6 (upload flow), data-model (`upload`,

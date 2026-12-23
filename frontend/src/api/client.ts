@@ -12,8 +12,10 @@ export class ApiError extends Error {
   readonly status: number
   readonly code: string
   readonly fieldErrors: FieldError[]
-  /** Seconds from the Retry-After header (429), if present. */
+  /** Seconds from the Retry-After header (429, 503), if present. */
   readonly retryAfterSeconds: number | null
+  /** The whole problem body, for members some answers add (e.g. `totalErrors`, `reason`). */
+  readonly body: Readonly<Record<string, unknown>>
 
   constructor(status: number, problem: Partial<Problem>, retryAfter: string | null) {
     super(problem.detail ?? `HTTP ${status}`)
@@ -21,6 +23,7 @@ export class ApiError extends Error {
     this.status = status
     this.code = problem.code ?? (status >= 500 ? 'INTERNAL_ERROR' : 'UNKNOWN')
     this.fieldErrors = problem.errors ?? []
+    this.body = problem as Record<string, unknown>
     const seconds = retryAfter === null ? NaN : Number.parseInt(retryAfter, 10)
     this.retryAfterSeconds = Number.isFinite(seconds) && seconds > 0 ? seconds : null
   }
@@ -41,10 +44,23 @@ export function onSessionEvent(listener: SessionListener): () => void {
   return () => listeners.delete(listener)
 }
 
+/**
+ * For requests made outside the typed client (file uploads with progress): the same reactions to
+ * 401 and PASSWORD_CHANGE_REQUIRED as {@link api}'s middleware.
+ */
+export function reportAnswer(status: number, code: string | undefined): void {
+  if (status === 401) {
+    listeners.forEach((listener) => listener('SESSION_ENDED'))
+  }
+  if (status === 403 && code === 'PASSWORD_CHANGE_REQUIRED') {
+    listeners.forEach((listener) => listener('PASSWORD_CHANGE_REQUIRED'))
+  }
+}
+
 /** Requests whose 401 is an expected answer, not "your session ended". */
 const QUIET_401 = ['/api/me', '/api/auth/login']
 
-function readCookie(name: string): string | null {
+export function readCookie(name: string): string | null {
   const match = document.cookie.split('; ').find((pair) => pair.startsWith(`${name}=`))
   return match ? decodeURIComponent(match.slice(name.length + 1)) : null
 }
