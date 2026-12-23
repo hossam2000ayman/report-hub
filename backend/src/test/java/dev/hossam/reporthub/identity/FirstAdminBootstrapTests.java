@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import dev.hossam.reporthub.TestcontainersConfiguration;
+import dev.hossam.reporthub.audit.application.AuditService;
 import dev.hossam.reporthub.identity.application.BootstrapAdminProperties;
 import dev.hossam.reporthub.identity.application.FirstAdminBootstrap;
 import dev.hossam.reporthub.identity.domain.EmailAddress;
@@ -21,6 +22,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
@@ -39,13 +41,16 @@ class FirstAdminBootstrapTests {
 
     @Autowired UserRepository users;
     @Autowired PasswordEncoder passwordEncoder;
+    @Autowired AuditService audit;
+    @Autowired JdbcClient jdbc;
 
     private void runWith(String email, String password) {
         new FirstAdminBootstrap(
                         users,
                         passwordEncoder,
                         CLOCK,
-                        new BootstrapAdminProperties(email, password))
+                        new BootstrapAdminProperties(email, password),
+                        audit)
                 .run(null);
     }
 
@@ -67,6 +72,25 @@ class FirstAdminBootstrapTests {
         assertThat(admin.passwordHash()).isNotEqualTo(PASSWORD).startsWith("$2a$10$");
         assertThat(passwordEncoder.matches(PASSWORD, admin.passwordHash())).isTrue();
         assertThat(admin.mustChangePassword()).isTrue();
+    }
+
+    /** BR-09: the first admin is a user change too; the actor is the system (null). */
+    @Test
+    void BR09_firstAdminCreationIsAudited() {
+        jdbc.sql("delete from audit_log").update(); // rolled back with the test transaction
+        runWith("admin@acme.test", PASSWORD);
+
+        var entry =
+                jdbc.sql(
+                                "select action, entity_type, actor_id, details::text as details"
+                                        + " from audit_log")
+                        .query()
+                        .singleRow();
+        assertThat(entry)
+                .containsEntry("action", "USER_CREATED")
+                .containsEntry("entity_type", "USER");
+        assertThat(entry.get("actor_id")).isNull();
+        assertThat((String) entry.get("details")).contains("ADMIN").doesNotContain(PASSWORD);
     }
 
     @Test

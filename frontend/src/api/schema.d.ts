@@ -171,7 +171,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Admins see all; others see assigned sites only (BR-05) */
+        /**
+         * Admins see all; others see assigned sites only (BR-05)
+         * @description Sorted by code. Without `active`, active and inactive sites are both returned (history views); pickers send `active=true`.
+         */
         get: operations["listSites"];
         put?: never;
         /** Admin only */
@@ -1048,6 +1051,7 @@ export interface operations {
     listSites: {
         parameters: {
             query?: {
+                /** @description true = active only, false = deactivated only, omitted = both */
                 active?: boolean;
             };
             header?: never;
