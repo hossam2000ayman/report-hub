@@ -60,4 +60,38 @@ class SpaFallbackTests {
         assertThat(response.getStatusCode().value()).isEqualTo(401);
         assertThat(response.getBody()).doesNotContain("spa-index");
     }
+
+    private java.net.http.HttpResponse<byte[]> raw(String path) throws Exception {
+        try (var http = java.net.http.HttpClient.newHttpClient()) {
+            return http.send(
+                    java.net.http.HttpRequest.newBuilder(
+                                    java.net.URI.create("http://localhost:" + port + path))
+                            .header("Accept-Encoding", "gzip")
+                            .build(),
+                    java.net.http.HttpResponse.BodyHandlers.ofByteArray());
+        }
+    }
+
+    /** H4 performance: Vite's content-hashed files are compressed and cached for a year. */
+    @Test
+    void H4_hashedAssetsAreCompressedAndCachedForAYear() throws Exception {
+        var asset = raw("/assets/app-test1234.js");
+
+        assertThat(asset.statusCode()).isEqualTo(200);
+        assertThat(asset.headers().firstValue("Content-Encoding")).hasValue("gzip");
+        assertThat(asset.headers().firstValue("Cache-Control").orElse(""))
+                .contains("max-age=31536000")
+                .contains("immutable");
+    }
+
+    /** index.html is never cached, so a new deploy shows up on the next load. */
+    @Test
+    void H4_indexIsNeverCached() throws Exception {
+        for (String path : java.util.List.of("/", "/dashboard/deep/link")) {
+            var index = raw(path);
+            assertThat(index.headers().firstValue("Cache-Control").orElse(""))
+                    .as(path)
+                    .contains("no-store");
+        }
+    }
 }

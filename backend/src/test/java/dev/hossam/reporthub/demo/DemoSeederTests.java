@@ -124,6 +124,26 @@ class DemoSeederTests {
     }
 
     @Test
+    void H4_publicAccountsAlwaysTakeTheAdvertisedPassword() {
+        // a demo seeded under an older DEMO_PASSWORD: the banner shows the new one (GET /api/demo)
+        for (String email : List.of(DemoSeeder.UPLOADER_EMAIL, DemoSeeder.VIEWER_EMAIL)) {
+            jdbc.sql(
+                            "update app_user set password_hash = (select password_hash from app_user"
+                                    + " where email = :admin) where email = :email")
+                    .param("admin", DemoSeeder.ADMIN_EMAIL)
+                    .param("email", email)
+                    .update();
+            assertThat(new ApiClient(port).signIn(email, "demo-password-123").status())
+                    .isEqualTo(401);
+        }
+
+        seeder.run(null); // a restart on the seeded database
+
+        signedIn(DemoSeeder.UPLOADER_EMAIL);
+        signedIn(DemoSeeder.VIEWER_EMAIL);
+    }
+
+    @Test
     void F52_refusesProd() {
         MockEnvironment prod = new MockEnvironment();
         prod.setActiveProfiles("prod", "demo");

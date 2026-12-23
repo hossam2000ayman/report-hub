@@ -35,3 +35,7 @@ A module that only *uses* others and that nobody uses is easy to remove: the dep
 implementation of identity's `AccountPolicy` port) and the nightly `DemoReset` (demo profile only). The public password opens the uploader and viewer only; the admin has a
 separate secret, so publishing the demo never hands out ADMIN.
 
+
+**Decision confirmed (2026-12-23):** the demo admin stays private. It is never shown in the banner or in
+`GET /api/demo`; `DEMO_ADMIN_PASSWORD` is a deployment secret (or unset, so the admin gets a random password
+nobody knows). Visitors see the uploader and viewer only.

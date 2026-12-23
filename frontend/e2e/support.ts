@@ -11,12 +11,16 @@ export function password(): string {
   return value
 }
 
-export async function signIn(page: Page, email: string): Promise<void> {
+/** Through the real form; the labels follow the UI language. */
+export async function signIn(page: Page, email: string, lang: 'en' | 'ar' = 'en'): Promise<void> {
+  const text = lang === 'ar'
+    ? { email: 'البريد الإلكتروني', password: 'كلمة المرور', submit: 'تسجيل الدخول' }
+    : { email: 'Email', password: 'Password', submit: 'Sign in' }
   await page.goto('/sign-in')
-  await page.getByLabel('Email').fill(email)
-  await page.getByLabel('Password').fill(password())
+  await page.getByLabel(text.email).fill(email)
+  await page.getByLabel(text.password, { exact: true }).fill(password())
   // exact: the demo banner also has "Sign in as …" buttons (H3)
-  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await page.getByRole('button', { name: text.submit, exact: true }).click()
   await expect(page).not.toHaveURL(/sign-in/)
 }
 

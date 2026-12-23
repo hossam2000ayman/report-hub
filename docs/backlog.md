@@ -93,7 +93,7 @@
 | H1 | `/security-review` + fixes | 3 | 🔍 in review: 4 zip-reader DoS fixes (5 review rounds), 1 MB body cap, report snapshot |
 | H2 | Playwright E2E: 2 flows (valid upload → dashboard → PDF; invalid upload → errors) | 4 | 🔍 in review: real image + demo data, CI job |
 | H3 | Demo mode: demo login banner, nightly reset, no real emails (NFR-06) | 3 | 🔍 in review: banner, guard, nightly reset, admin secret |
-| H4 | Accessibility + RTL pass; Lighthouse ≥ 85; performance budget measured | 3 |
+| H4 | Accessibility + RTL pass; Lighthouse ≥ 85; performance budget measured | 3 | 🔍 in review: axe AR/EN in E2E, mobile Lighthouse 85–99 ([results](spikes/H4-a11y-performance-results.md)) |
 | D1 | Deploy: Neon + Render, env vars, health check, UptimeRobot, runbook | 4 |
 | S1 | README, screenshots/GIF, 60–90 s demo video, case study | 4 |
 

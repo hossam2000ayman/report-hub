@@ -30,7 +30,9 @@
     "saved": "Your password was changed.",
     "rules": "At least 10 characters.",
     "mismatch": "The two new passwords are different.",
-    "tooShortClient": "Use at least 10 characters."
+    "tooShortClient": "Use at least 10 characters.",
+    "show": "Show password",
+    "hide": "Hide password"
   },
   "shell": {
     "menu": "Main menu",

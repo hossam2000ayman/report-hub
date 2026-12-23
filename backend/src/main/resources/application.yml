@@ -31,6 +31,13 @@ spring:
       initialize-schema: never # Flyway V2 owns the spring_session tables
 
 server:
+  # H4 performance: the SPA bundle was sent uncompressed (430 KB main chunk); gzip cuts text ~70 %.
+  # PDFs and images are already compressed. JSON bodies hold no secrets that BREACH could guess (the
+  # CSRF token travels in a cookie and a header, never in a response body).
+  compression:
+    enabled: true
+    mime-types: text/html,text/css,text/javascript,application/javascript,application/json,application/problem+json,image/svg+xml
+    min-response-size: 1KB
   tomcat:
     # A refused upload's body is read and dropped up to this size so the browser gets the 413
     # FILE_TOO_LARGE answer; for anything bigger the connection is closed (bandwidth stays bounded).

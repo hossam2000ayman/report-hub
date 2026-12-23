@@ -111,4 +111,23 @@ describe('S-01 sign in (spec F1 §4)', () => {
 
     expect(wrapper.find('[data-test="demo-banner"]').exists()).toBe(false)
   })
+
+  it('H4_passwordToggleIsAnAccessibleButton', async () => {
+    stubServer(() => problem(404, 'NOT_FOUND'))
+    const router = testRouter()
+    await router.push('/sign-in')
+    const { wrapper } = mountWith(SignInView, router)
+    await flushPromises()
+    const input = wrapper.get('#password')
+    const toggle = wrapper.get('[data-test="toggle-password"]')
+
+    expect(input.attributes('type')).toBe('password')
+    expect(input.attributes('aria-expanded')).toBeUndefined() // no popup semantics on a textbox
+    expect(toggle.attributes('aria-pressed')).toBe('false')
+    expect(toggle.attributes('aria-label')).toBe('Show password')
+    await toggle.trigger('click')
+    expect(input.attributes('type')).toBe('text')
+    expect(toggle.attributes('aria-pressed')).toBe('true')
+    expect(toggle.attributes('aria-label')).toBe('Hide password')
+  })
 })

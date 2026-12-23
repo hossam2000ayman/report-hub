@@ -17,7 +17,8 @@ real PostgreSQL with Testcontainers (never mocked repositories). A few end-to-en
 | **Contract** | Controllers match `api/openapi.yaml`; the TS client is regenerated from it | openapi-typescript (frontend), contract lint in CI | Every build | No drift |
 | **Frontend** | Pinia stores, upload error list, KPI card, RTL direction switch | Vitest + Vue Test Utils | Every build | Key components covered |
 | **E2E** | (1) login → upload valid file → dashboard shows KPIs → download PDF; (2) upload invalid file → error list, nothing saved | Playwright | CI on PR, Phase 6 | 2 flows green |
-| **Performance** | Dashboard < 2 s on ~1M rows (NFR-01); 10 MB file validated < 10 s with `-Xmx384m` (NFR-02) | `EXPLAIN ANALYZE`, a timed integration test, Lighthouse | Phase 3 spike, F4, Phase 6 | Budgets met |
+| **Accessibility** | WCAG 2.1 A/AA on sign-in and the main screens, English and Arabic (RTL) | `@axe-core/playwright` in the E2E suite | CI on PR (H4) | No serious or critical finding |
+| **Performance** | Dashboard < 2 s on ~1M rows (NFR-01); 10 MB file validated < 10 s with `-Xmx384m` (NFR-02) | `EXPLAIN ANALYZE`, a timed integration test, Lighthouse (mobile, signed in; [H4 results](spikes/H4-a11y-performance-results.md)) | Phase 3 spike, F4, Phase 6 | Budgets met; Lighthouse ≥ 85 |
 | **Mutation (stretch)** | Do domain tests really catch bugs? | PIT | Phase 6 | Mutation score reported |
 
 ## Rules
