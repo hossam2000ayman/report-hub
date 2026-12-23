@@ -63,6 +63,30 @@
     "WARNING": "Warning",
     "CRITICAL": "Critical"
   },
+  "thresholds": {
+    "title": "Thresholds",
+    "template": "Template",
+    "kpi": "KPI",
+    "unit": "Unit",
+    "direction": {
+      "ABOVE": "Too high (above)",
+      "BELOW": "Too low (below)"
+    },
+    "warning": "Warning from",
+    "critical": "Critical from",
+    "none": "No threshold",
+    "edit": "Edit",
+    "remove": "Remove",
+    "set": "Set threshold",
+    "sentence": "Warning when {kpi} {warning}, critical when {critical}",
+    "explain": "A month is a warning or critical when its value reaches the limit (the limit itself counts).",
+    "recalculated": "Recalculated: {warnings} warnings, {critical} critical.",
+    "removeConfirm": "All stored months of this KPI become OK.",
+    "removed": "Threshold removed. All stored months of this KPI are OK.",
+    "noKpis": "This template has no KPIs.",
+    "noTemplates": "There are no templates yet.",
+    "directionLabel": "Direction"
+  },
   "notFound": {
     "title": "Page not found",
     "back": "Back to home"
@@ -246,7 +270,8 @@
     "FUTURE_MONTH": "A future month can't be uploaded.",
     "INVALID": "This value is invalid.",
     "FROM_AFTER_TO": "The start month must not be after the end month.",
-    "PERIOD_TOO_LONG": "Choose a period of 36 months or less."
+    "PERIOD_TOO_LONG": "Choose a period of 36 months or less.",
+    "WRONG_ORDER": "Critical must be beyond warning in the chosen direction."
   },
   "upload": {
     "title": "Upload a file",
@@ -279,7 +304,7 @@
     "allColumns": "All columns",
     "wrongType": "Choose an .xlsx or .csv file.",
     "tooBig": "The file is larger than 10 MB.",
-    "alerts": "Alerts in this upload",
+    "alerts": "This upload breaks {count} thresholds:",
     "history": "Versions of this month",
     "version": "Version",
     "status": "Status",
@@ -288,9 +313,7 @@
     "at": "Uploaded at",
     "noHistory": "Nothing uploaded for this month yet.",
     "statusACTIVE": "Active",
-    "statusSUPERSEDED": "Replaced",
-    "severityWARNING": "Warning",
-    "severityCRITICAL": "Critical"
+    "statusSUPERSEDED": "Replaced"
   },
   "rowErrors": {
     "NOT_A_NUMBER": "must be a number",

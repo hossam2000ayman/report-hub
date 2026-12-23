@@ -14,6 +14,8 @@ import { companyApi, sitesAdminApi, type Site } from '@/api/sites'
 import { templatesApi, type Template, type TemplateSummary } from '@/api/templates'
 import { uploadsApi, type Upload, type UploadResult } from '@/api/uploads'
 import { useErrorMessage } from '@/composables/useErrorMessage'
+import SeverityTag from '@/components/SeverityTag.vue'
+import { formatValue } from '@/utils/numbers'
 
 /** Spec F4 §4, screen S-03: one file for one site, template and month. */
 
@@ -303,6 +305,18 @@ function formatSize(bytes: number) {
     : `${(bytes / (1024 * 1024)).toFixed(1)} MB`
 }
 
+/** US-14: the upload's alerts name their KPI in the user's language, with its unit. */
+function kpiOf(code: string) {
+  return template.value?.kpis.find((k) => k.code === code)
+}
+function kpiLabel(code: string) {
+  const kpi = kpiOf(code)
+  return kpi ? (locale.value === 'ar' ? kpi.nameAr : kpi.nameEn) : code
+}
+function kpiUnit(code: string) {
+  return kpiOf(code)?.unit
+}
+
 const excelUrl = computed(() =>
   templateId.value === null
     ? null
@@ -455,16 +469,21 @@ const excelUrl = computed(() =>
       </template>
     </Message>
     <div v-if="result && result.alerts.length > 0" data-test="alerts">
-      <h2 class="text-lg font-semibold">{{ t('upload.alerts') }}</h2>
-      <ul class="m-0 ps-5">
-        <li v-for="alert in result.alerts" :key="alert.kpiId">
-          <bdi>{{ alert.kpiCode }}</bdi
-          >: <span dir="ltr">{{ alert.value }}</span>
-          <Tag
-            :value="t(`upload.severity${alert.severity}`)"
-            :severity="alert.severity === 'CRITICAL' ? 'danger' : 'warn'"
-            class="ms-2"
-          />
+      <h2 class="text-lg font-semibold">
+        {{ t('upload.alerts', { count: result.alerts.length }) }}
+      </h2>
+      <ul class="m-0 p-0 list-none flex flex-col gap-2">
+        <li
+          v-for="alert in result.alerts"
+          :key="alert.kpiId"
+          class="flex items-center gap-2"
+          data-test="alert"
+        >
+          <SeverityTag :severity="alert.severity" />
+          <bdi>{{ kpiLabel(alert.kpiCode) }}</bdi>
+          <span dir="ltr" class="font-medium">{{
+            formatValue(alert.value, kpiUnit(alert.kpiCode), locale)
+          }}</span>
         </li>
       </ul>
     </div>
