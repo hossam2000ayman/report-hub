@@ -70,6 +70,8 @@ final class ReaderLimits {
         private char quote; // 0, or the quote character a value is open with
         private boolean afterQuestionMark;
         private boolean anyTagSeen;
+        private long position; // characters read so far
+        private int declarationChars;
         private int tagChars;
 
         XmlTagLimit(Reader in) {
@@ -95,6 +97,7 @@ final class ReaderLimits {
         }
 
         private void see(char c) throws Exceeded {
+            position++;
             switch (state) {
                 case TEXT -> {
                     if (c == '<') {
@@ -111,10 +114,11 @@ final class ReaderLimits {
                     if (c == '!') {
                         throw new Exceeded(Reason.DAMAGED); // comment, CDATA or DTD: not from Excel
                     } else if (c == '?') {
-                        if (!first) {
-                            throw new Exceeded(Reason.DAMAGED); // only the XML declaration
+                        if (!first || position != 2) {
+                            throw new Exceeded(Reason.DAMAGED); // only the XML declaration, first
                         }
                         state = State.DECLARATION;
+                        declarationChars = 0;
                     } else {
                         state = State.ELEMENT;
                         quoted(c);
@@ -126,7 +130,7 @@ final class ReaderLimits {
                 }
                 case DECLARATION -> {
                     count(MAX_XML_DECLARATION, Reason.DAMAGED);
-                    quoted(c); // its values are quoted: "?>" inside quotes doesn't end it
+                    declaration(c);
                 }
             }
         }
@@ -137,21 +141,68 @@ final class ReaderLimits {
             }
         }
 
-        /** Element or declaration content: track quotes, end at ">" ("?>") outside them. */
+        /**
+         * {@code <?xml version="1.0" encoding="UTF-8" standalone="yes"?>} and nothing else: the
+         * target must be {@code xml}, only the characters such a declaration uses are allowed, and
+         * {@code ?} only in the final {@code ?>}. With no {@code ? < >} inside, parser and filter
+         * can't disagree about where it ends.
+         */
+        private void declaration(char c) throws Exceeded {
+            declarationChars++;
+            if (declarationChars <= 3) {
+                if (c != "xml".charAt(declarationChars - 1)) {
+                    throw new Exceeded(Reason.DAMAGED);
+                }
+            } else if (declarationChars == 4) {
+                if (!isXmlSpace(c)) {
+                    throw new Exceeded(Reason.DAMAGED);
+                }
+            } else if (afterQuestionMark) {
+                if (c != '>') {
+                    throw new Exceeded(Reason.DAMAGED);
+                }
+                state = State.TEXT;
+            } else if (c == '?') {
+                if (quote != 0) {
+                    throw new Exceeded(Reason.DAMAGED); // no declaration value holds a "?"
+                }
+                afterQuestionMark = true;
+            } else if (!isDeclarationChar(c)) {
+                throw new Exceeded(Reason.DAMAGED);
+            } else if (c == '"' || c == '\'') {
+                if (quote == 0) {
+                    quote = c;
+                } else if (quote == c) {
+                    quote = 0;
+                }
+            }
+        }
+
+        private static boolean isXmlSpace(char c) {
+            return c == ' ' || c == '\t' || c == '\r' || c == '\n';
+        }
+
+        private static boolean isDeclarationChar(char c) {
+            return (c >= 'a' && c <= 'z')
+                    || (c >= 'A' && c <= 'Z')
+                    || (c >= '0' && c <= '9')
+                    || isXmlSpace(c)
+                    || "=\"'.-_:".indexOf(c) >= 0;
+        }
+
+        /** Element content: track quotes, end at ">" outside them. */
         private void quoted(char c) {
             if (quote != 0) {
                 if (c == quote) {
                     quote = 0;
                 }
-                afterQuestionMark = false;
                 return;
             }
             if (c == '"' || c == '\'') {
                 quote = c;
-            } else if (c == '>' && (state == State.ELEMENT || afterQuestionMark)) {
+            } else if (c == '>') {
                 state = State.TEXT;
             }
-            afterQuestionMark = c == '?';
         }
     }
 
