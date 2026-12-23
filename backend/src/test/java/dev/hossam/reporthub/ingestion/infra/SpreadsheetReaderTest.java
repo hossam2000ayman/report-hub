@@ -369,6 +369,37 @@ class SpreadsheetReaderTest {
     }
 
     @Test
+    void BR02_commentsCdataAndLongInstructionsRefused() throws Exception {
+        byte[] plain = TestSpreadsheets.xlsx(List.of(List.of("Date")));
+        String row = "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>v</t></is></c></row>";
+        // a comment with an early ">" used to end the count while the parser buffered the rest
+        String comment = "<!-- a > b " + "x".repeat(70_000) + " -->" + row;
+        assertThat(refusal("comment.xlsx", TestSpreadsheets.withSheetData(plain, comment)))
+                .isEqualTo(Reason.DAMAGED);
+        assertThat(
+                        refusal(
+                                "short-comment.xlsx",
+                                TestSpreadsheets.withSheetData(plain, "<!-- ' -->" + row)))
+                .isEqualTo(Reason.DAMAGED);
+        String cdata =
+                "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t><![CDATA[v]]></t></is></c></row>";
+        assertThat(refusal("cdata.xlsx", TestSpreadsheets.withSheetData(plain, cdata)))
+                .isEqualTo(Reason.DAMAGED);
+        String instruction = "<?pi a > b " + "x".repeat(70_000) + "?>" + row;
+        assertThat(refusal("pi.xlsx", TestSpreadsheets.withSheetData(plain, instruction)))
+                .isEqualTo(Reason.TOO_MUCH_DATA);
+        // the XML declaration and a short instruction are fine
+        assertThat(
+                        readAll(
+                                file(
+                                        "pi-ok.xlsx",
+                                        TestSpreadsheets.withSheetData(
+                                                plain, "<?note a > b?>" + row)),
+                                "pi-ok.xlsx"))
+                .containsKey(1);
+    }
+
+    @Test
     void BR02_xmlPartsMustBeUtf8() throws Exception {
         byte[] plain = TestSpreadsheets.xlsx(List.of(List.of("Date")));
         String sheet =
