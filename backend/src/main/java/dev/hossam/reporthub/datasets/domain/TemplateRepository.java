@@ -35,4 +35,7 @@ public interface TemplateRepository {
     void markLocked(long id);
 
     boolean isAssigned(long templateId, long siteId);
+
+    /** The template a KPI belongs to; empty if the KPI doesn't exist. */
+    Optional<Long> templateOfKpi(long kpiId);
 }

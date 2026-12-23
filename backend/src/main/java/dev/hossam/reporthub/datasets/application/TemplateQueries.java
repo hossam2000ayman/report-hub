@@ -48,6 +48,17 @@ public class TemplateQueries {
                 .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "Template not found."));
     }
 
+    /**
+     * The template a KPI belongs to (spec F7: thresholds take that template's row lock).
+     *
+     * @throws ApiException 404 if the KPI doesn't exist
+     */
+    public long templateOfKpi(long kpiId) {
+        return templates
+                .templateOfKpi(kpiId)
+                .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "KPI not found."));
+    }
+
     /** Spec F3 D-4: only sites assigned to a template may upload it (F4). */
     public boolean isAssigned(long templateId, long siteId) {
         return templates.isAssigned(templateId, siteId);

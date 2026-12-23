@@ -13,7 +13,8 @@
 - Months: `YYYY-MM` strings (e.g. `2026-10`). Dates: ISO `YYYY-MM-DD`. Instants: ISO-8601 UTC (`2026-10-31T21:15:00Z`).
 - Names that users see come in both languages (`nameEn`, `nameAr`); the SPA picks one. Error `title`/`detail`
   are English for logs; the SPA shows a translated message from the stable `code`.
-- No `DELETE` endpoints in 1.0: things are **deactivated** (sites BR-08, users BR-14), never deleted.
+- Records with history are **deactivated** (sites BR-08, users BR-14), never deleted. Settings may be removed:
+  `DELETE /api/thresholds/{kpiId}` is the only `DELETE` in 1.0 (spec F7 D-1).
 
 ## Lists, paging and sorting
 - Small lists (sites, templates, thresholds) return a plain array.
@@ -87,6 +88,10 @@ and the hint "save as CSV UTF-8".
 `WRONG_TYPE` (not a real .xlsx / .csv, or name and bytes disagree) · `OLD_OR_ENCRYPTED` (.xls or a password) ·
 `STRICT_OOXML` · `DAMAGED` · `BAD_ENCODING` (CSV not UTF-8) · `TOO_MANY_COLUMNS` (values in more than 1,024 columns) ·
 `TOO_MUCH_DATA` (413: the file unpacks to too much). `detail` holds an English hint; the SPA translates `reason`.
+
+### Threshold field codes (400 `VALIDATION_FAILED`, spec F7)
+`direction`: `REQUIRED`, `INVALID` · `warningValue`, `criticalValue`: `REQUIRED`, `INVALID` (more than 15 integer
+digits) · `criticalValue`: `WRONG_ORDER` (ABOVE needs warning < critical, BELOW warning > critical; equal refused, D-2).
 
 ### Dashboard and report filter codes (400 `VALIDATION_FAILED`, spec F5 §2)
 `templateId`: `REQUIRED` · `from`, `to`: `REQUIRED`, `INVALID` (not `YYYY-MM`) · `from`: `FROM_AFTER_TO` · `to`:

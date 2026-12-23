@@ -1,5 +1,7 @@
 package dev.hossam.reporthub.demo;
 
+import dev.hossam.reporthub.analytics.application.ThresholdService;
+import dev.hossam.reporthub.analytics.application.ThresholdService.ThresholdInput;
 import dev.hossam.reporthub.datasets.application.TemplateAdminService;
 import dev.hossam.reporthub.datasets.application.TemplateAdminService.TemplateInput;
 import dev.hossam.reporthub.datasets.domain.KpiDefinition;
@@ -16,6 +18,7 @@ import dev.hossam.reporthub.sites.application.CompanySettingsService.CompanyInpu
 import dev.hossam.reporthub.sites.application.SiteAdminService;
 import dev.hossam.reporthub.sites.application.SiteAdminService.SiteInput;
 import dev.hossam.reporthub.sites.application.SiteQueries;
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -35,7 +38,6 @@ import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.core.env.Environment;
 import org.springframework.core.env.Profiles;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -66,7 +68,7 @@ class DemoSeeder implements ApplicationRunner {
     private final TemplateAdminService templateAdmin;
     private final DemoAccounts accounts;
     private final UploadService uploads;
-    private final JdbcClient jdbc;
+    private final ThresholdService thresholds;
     private final Clock clock;
     private final TransactionTemplate tx;
 
@@ -79,7 +81,7 @@ class DemoSeeder implements ApplicationRunner {
             TemplateAdminService templateAdmin,
             DemoAccounts accounts,
             UploadService uploads,
-            JdbcClient jdbc,
+            ThresholdService thresholds,
             Clock clock,
             PlatformTransactionManager transactions) {
         this.environment = environment;
@@ -90,7 +92,7 @@ class DemoSeeder implements ApplicationRunner {
         this.templateAdmin = templateAdmin;
         this.accounts = accounts;
         this.uploads = uploads;
-        this.jdbc = jdbc;
+        this.thresholds = thresholds;
         this.clock = clock;
         this.tx = new TransactionTemplate(transactions);
     }
@@ -252,7 +254,7 @@ class DemoSeeder implements ApplicationRunner {
                 Roles.VIEWER,
                 Set.copyOf(warehouses.values()),
                 properties.password());
-        insertThresholds(List.of(climate, sales));
+        setThresholds(adminId, List.of(climate, sales));
         return new Setup(
                 new Actor(adminId, Roles.ADMIN, Set.of()),
                 new Actor(
@@ -277,21 +279,20 @@ class DemoSeeder implements ApplicationRunner {
         return ids;
     }
 
-    /**
-     * Before the uploads, so severities are computed on upload. Spec F5 §6: inserted directly; F7.1
-     * switches this to the thresholds service.
-     */
-    private void insertThresholds(List<Template> templates) {
+    /** Before the uploads, so severities are computed on upload (through F7's real service). */
+    private void setThresholds(long adminId, List<Template> templates) {
         for (Template template : templates) {
             for (KpiDefinition kpi : template.kpis()) {
                 DemoStory.LIMITS.stream()
                         .filter(l -> l.kpiCode().equals(kpi.code()))
                         .forEach(l ->
-                                jdbc.sql(
-                                                "insert into kpi_threshold (kpi_id, direction, warning_value, critical_value)"
-                                                        + " values (?, ?, ?::numeric, ?::numeric)")
-                                        .params(kpi.id(), l.direction(), l.warning(), l.critical())
-                                        .update());
+                                thresholds.set(
+                                        adminId,
+                                        kpi.id(),
+                                        new ThresholdInput(
+                                                l.direction(),
+                                                new BigDecimal(l.warning()),
+                                                new BigDecimal(l.critical()))));
             }
         }
     }
