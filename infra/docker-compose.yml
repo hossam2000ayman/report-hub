@@ -28,12 +28,15 @@ services:
       context: ..
       dockerfile: Dockerfile
     environment:
-      SPRING_PROFILES_ACTIVE: prod
+      # prod by default; APP_PROFILE=demo runs the public demo setup with seeded data (E2E, H2/H3)
+      SPRING_PROFILES_ACTIVE: ${APP_PROFILE:-prod}
       DATABASE_URL: jdbc:postgresql://postgres:5432/${DB_NAME:-reporthub}
       DATABASE_USER: ${DB_USER:-reporthub}
       DATABASE_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in infra/.env}
       ADMIN_EMAIL: ${ADMIN_EMAIL:-}
       ADMIN_INITIAL_PASSWORD: ${ADMIN_INITIAL_PASSWORD:-}
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-}
+      REPORTHUB_DEMO_READINGS_PER_DAY: ${DEMO_READINGS_PER_DAY:-96} # fewer = faster seed (CI E2E)
     ports:
       - "8080:8080"
     depends_on:

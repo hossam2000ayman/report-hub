@@ -118,3 +118,21 @@ server:
     session:
       cookie:
         secure: true # session cookie only over HTTPS
+
+---
+# Demo deployment (ADR-009, NFR-06): production settings, plus the demo seed on an empty database.
+# Never combined with prod (the seeder refuses). Everything from environment variables.
+spring:
+  config:
+    activate:
+      on-profile: demo
+  datasource:
+    url: ${DATABASE_URL:}
+    username: ${DATABASE_USER:}
+    password: ${DATABASE_PASSWORD:}
+server:
+  servlet:
+    session:
+      cookie:
+        secure: true # browsers treat http://localhost as secure, so local runs still work
+
