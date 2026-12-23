@@ -32,6 +32,9 @@ final class ReaderLimits {
      */
     static final int MAX_XML_DECLARATION = 256;
 
+    /** How often a single-character read calls the checkpoint. */
+    static final int CHECKPOINT_CHARS = 8 * 1024;
+
     private ReaderLimits() {}
 
     /** A limit was hit; carries the reason the user is told. */
@@ -74,12 +77,20 @@ final class ReaderLimits {
         private int declarationChars;
         private int tagChars;
 
-        XmlTagLimit(Reader in) {
+        private final Runnable checkpoint;
+        private int sinceCheckpoint;
+
+        XmlTagLimit(Reader in, Runnable checkpoint) {
             super(in);
+            this.checkpoint = checkpoint;
         }
 
         @Override
         public int read() throws IOException {
+            if (++sinceCheckpoint >= CHECKPOINT_CHARS) {
+                sinceCheckpoint = 0;
+                checkpoint.run();
+            }
             int c = super.read();
             if (c >= 0) {
                 see((char) c);
@@ -89,6 +100,7 @@ final class ReaderLimits {
 
         @Override
         public int read(char[] buffer, int offset, int length) throws IOException {
+            checkpoint.run(); // once per buffer (parsers read a few KB at a time)
             int n = super.read(buffer, offset, length);
             for (int i = 0; i < n; i++) {
                 see(buffer[offset + i]);
@@ -226,12 +238,20 @@ final class ReaderLimits {
         private int fieldChars;
         private int records = 1;
 
-        CsvLimit(Reader in) {
+        private final Runnable checkpoint;
+        private int sinceCheckpoint;
+
+        CsvLimit(Reader in, Runnable checkpoint) {
             super(in);
+            this.checkpoint = checkpoint;
         }
 
         @Override
         public int read() throws IOException {
+            if (++sinceCheckpoint >= CHECKPOINT_CHARS) {
+                sinceCheckpoint = 0;
+                checkpoint.run();
+            }
             int c = super.read();
             if (c >= 0) {
                 see((char) c);
@@ -241,6 +261,7 @@ final class ReaderLimits {
 
         @Override
         public int read(char[] buffer, int offset, int length) throws IOException {
+            checkpoint.run(); // once per buffer (parsers read a few KB at a time)
             int n = super.read(buffer, offset, length);
             for (int i = 0; i < n; i++) {
                 see(buffer[offset + i]);

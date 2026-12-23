@@ -494,6 +494,53 @@ class SpreadsheetReaderTest {
     }
 
     @Test
+    void BR02_checkpointRunsWhileTextsAreReadBeforeAnyRow() throws Exception {
+        List<List<Object>> rows = new ArrayList<>();
+        for (int i = 0; i < 5_000; i++) {
+            rows.add(List.of("shared text number " + i)); // ~100 KB of shared strings
+        }
+        Path file = file("texts.xlsx", TestSpreadsheets.xlsx(rows));
+        int[] checkpoints = {0};
+        int[] rowsSeen = {0};
+        assertThatThrownBy(() ->
+                        reader.read(
+                                file,
+                                reader.detect(file, "texts.xlsx"),
+                                new dev.hossam.reporthub.ingestion.domain.RowSink() {
+                                    @Override
+                                    public boolean accept(int rowNo, List<RawCell> cells) {
+                                        rowsSeen[0]++;
+                                        return true;
+                                    }
+
+                                    @Override
+                                    public void checkpoint() {
+                                        if (++checkpoints[0] > 3) {
+                                            throw new IllegalStateException("budget used up");
+                                        }
+                                    }
+                                }))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("budget used up");
+        assertThat(rowsSeen[0]).isZero(); // stopped while the shared texts were read
+    }
+
+    @Test
+    void BR02_cellsMustGoLeftToRightOnce() throws Exception {
+        byte[] plain = TestSpreadsheets.xlsx(List.of(List.of("Date")));
+        String repeated = "<row r=\"1\"><c r=\"A1\"><v>1</v></c><c r=\"A1\"><v>2</v></c></row>";
+        assertThat(refusal("rep.xlsx", TestSpreadsheets.withSheetData(plain, repeated)))
+                .isEqualTo(Reason.DAMAGED);
+        String backwards = "<row r=\"1\"><c r=\"B1\"><v>1</v></c><c r=\"A1\"><v>2</v></c></row>";
+        assertThat(refusal("bwd.xlsx", TestSpreadsheets.withSheetData(plain, backwards)))
+                .isEqualTo(Reason.DAMAGED);
+        // without references the cells are consecutive, up to Excel's last column
+        String noRefs = "<row r=\"1\">" + "<c/>".repeat(16_385) + "</row>";
+        assertThat(refusal("wide.xlsx", TestSpreadsheets.withSheetData(plain, noRefs)))
+                .isEqualTo(Reason.DAMAGED);
+    }
+
+    @Test
     void columnReferencesBecomePositions() {
         assertThat(XlsxRowReader.columnIndex("A1")).isZero();
         assertThat(XlsxRowReader.columnIndex("Z9")).isEqualTo(25);

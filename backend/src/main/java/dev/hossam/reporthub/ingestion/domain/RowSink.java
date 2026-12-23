@@ -12,4 +12,11 @@ public interface RowSink {
      * @return {@code false} to stop reading (e.g. too many rows)
      */
     boolean accept(int rowNo, List<RawCell> cells);
+
+    /**
+     * Called by the readers every few kilobytes of input, also while they read parts that hold no
+     * rows (an xlsx's shared texts and styles), so a time budget can stop any kind of work. May
+     * throw an unchecked exception, which passes through the reader unchanged.
+     */
+    default void checkpoint() {}
 }
