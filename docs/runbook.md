@@ -47,9 +47,21 @@ Secrets live only in Render. Never in git, never in chat, never in an issue.
    `Demo seed done: 18 sites, 2 templates, … in … s`.
 4. **Check:** open the URL → sign-in banner shows the uploader and viewer → sign in as the viewer → dashboard,
    switch to Arabic, download a PDF. Sign in as the uploader → upload a file.
-5. **Trusted proxy (threat model, S):** in *Logs* or with a temporary log line, confirm the address Render's
-   proxy connects from. If it is a private address, set `SERVER_TOMCAT_REMOTEIP_INTERNALPROXIES` to a regex
-   for that range only, so the login rate limit can't be fooled with a forged `X-Forwarded-For`.
+5. **Client address check (threat model, spoofing) — before you share the link.** The login rate limit
+   counts failures per client address. Render doesn't document which proxies sit in front of the app
+   (community reports: a Cloudflare edge, and Render *appends* to `X-Forwarded-For`). If the app ends up
+   seeing a proxy's address, many visitors share one counter and an attacker's failures could block them.
+   1. Sign in as the admin, then open `https://<service>.onrender.com/api/diagnostics/client-address`
+      from **two different networks** (e.g. home Wi-Fi and your phone on mobile data). It shows only your
+      own request; nothing is logged.
+   2. Compare `resolvedAddress` with each network's public address (search "what is my IP").
+      - **Both match:** done; nothing to set.
+      - **Both show the same other address** (a proxy): the proxy's address range must be trusted.
+        Send me both answers; I'll set `SERVER_TOMCAT_REMOTEIP_INTERNALPROXIES` to a regex of exactly
+        those ranges (e.g. the published Cloudflare ranges plus Render's private one), you add it in
+        *Environment*, redeploy, and repeat step 1 until both match.
+   3. Never trust `CF-Connecting-IP` / `True-Client-IP` by themselves: a client can send them too unless an
+      edge we trust always overwrites them. The endpoint shows them only to compare.
 6. **UptimeRobot:** add an HTTP(s) monitor on `https://<service>.onrender.com/actuator/health/liveness`,
    interval 5 minutes, keyword `UP` (optional).
 7. Put the URL in `README.md` ("Live demo").

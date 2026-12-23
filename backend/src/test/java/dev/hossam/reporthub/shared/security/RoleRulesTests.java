@@ -162,6 +162,11 @@ class RoleRulesTests {
         "VIEWER,    PUT,    /api/me/password,     400",
         "UPLOADER,  PUT,    /api/me/password,     400",
         "ADMIN,     PUT,    /api/me/password,     400",
+        // D1 diagnostics: admin only
+        "anonymous, GET,    /api/diagnostics/client-address, 401",
+        "VIEWER,    GET,    /api/diagnostics/client-address, 403",
+        "UPLOADER,  GET,    /api/diagnostics/client-address, 403",
+        "ADMIN,     GET,    /api/diagnostics/client-address, 200",
     })
     void BR05_roleMatrix(String who, String method, String path, int status) {
         ApiClient api = clientFor(who);
