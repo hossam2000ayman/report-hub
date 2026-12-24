@@ -75,6 +75,9 @@ docker compose -f infra/docker-compose.yml --profile app up --build   # http://l
 # with the installed Google Chrome (no browser download); CI job "e2e" does the same
 APP_PROFILE=demo DEMO_PASSWORD=<10+ chars> docker compose -f infra/docker-compose.yml --profile app up --build
 E2E_PASSWORD=<same> pnpm -C frontend e2e
+# production on this PC (ADR-010, docs/runbook.md): profile prod on 127.0.0.1:8088, public via Tailscale Funnel
+docker compose -f infra/docker-compose.prod.yml --env-file infra/.env.prod up -d --build
+tailscale funnel --bg 8088
 ```
 On Windows, stopping `bootRun` or `pnpm dev` may leave the process running: free port 8080 / 5173 with
 `Get-NetTCPConnection -LocalPort <port>` → `Stop-Process -Id <pid>`.

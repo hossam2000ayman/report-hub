@@ -20,7 +20,7 @@
 ## Threats (STRIDE) and mitigations
 | STRIDE | Threat | Mitigation | Where |
 |---|---|---|---|
-| **S**poofing | Password guessing on `/api/auth/login` | BCrypt; rate-limit failed logins per IP + email (5 in 15 min → 429 for 15 min); client IP from Tomcat's RemoteIpValve (`forwarded.strategy: web-server`: rightmost untrusted `X-Forwarded-For` entry, so a client can't spoof it; check at deploy with the admin-only `GET /api/diagnostics/client-address` from two networks (D1; Render's proxy chain is undocumented and may include a Cloudflare edge), and narrow the trusted proxies to the real hops with `SERVER_TOMCAT_REMOTEIP_INTERNALPROXIES`, since Tomcat's default trusts every private range; runbook, first deploy step 5); over-long passwords rejected before counting, and blocks kept apart from the failure counters so a flood of other pairs can't end a block early; an IP holding 20 active blocks gets no new pairs (credential stuffing), except pairs that signed in successfully from it in the last 30 days (shared office IPs); later hardening (H1): CAPTCHA/progressive delay and a shared store if the app ever runs as several instances; generic "invalid credentials" message | F1, Phase 6, D1 |
+| **S**poofing | Password guessing on `/api/auth/login` | BCrypt; rate-limit failed logins per IP + email (5 in 15 min → 429 for 15 min); client IP from Tomcat's RemoteIpValve (`forwarded.strategy: web-server`: rightmost untrusted `X-Forwarded-For` entry, so a client can't spoof it; check at deploy with the admin-only `GET /api/diagnostics/client-address` from two networks (D1; the proxy chain in front of the app must be checked), and narrow the trusted proxies to the real hops with `SERVER_TOMCAT_REMOTEIP_INTERNALPROXIES`, since Tomcat's default trusts every private range; runbook, first deploy step 5); over-long passwords rejected before counting, and blocks kept apart from the failure counters so a flood of other pairs can't end a block early; an IP holding 20 active blocks gets no new pairs (credential stuffing), except pairs that signed in successfully from it in the last 30 days (shared office IPs); later hardening (H1): CAPTCHA/progressive delay and a shared store if the app ever runs as several instances; generic "invalid credentials" message | F1, Phase 6, D1 |
 | **S**poofing | Session hijack | HttpOnly + Secure + SameSite=Lax cookie; new session ID on login; 8 h timeout; sessions in DB so logout/deactivation is instant (BR-14) | ADR-003 |
 | **T**ampering | CSRF: another site triggers an upload with the user's cookie | Spring CSRF token required on every POST/PUT/DELETE | ADR-003 |
 | **T**ampering | SQL injection via filters or JSONB keys | Bind parameters only (JPA/JdbcClient); column names come from the template, never from the request | F4, F5 |
@@ -48,11 +48,14 @@
 - At every start-up the demo admin's password is made to match the configuration (`DEMO_ADMIN_PASSWORD`, or a fresh
   random one) and, if it changed, its sessions end after commit; start-up refuses `DEMO_ADMIN_PASSWORD == DEMO_PASSWORD`.
   Rotate `DEMO_PASSWORD` when this is first deployed.
-- **Deployment (D1):** secrets (`DATABASE_*`, `DEMO_PASSWORD`, `DEMO_ADMIN_PASSWORD`) exist only in Render's
-  environment, never in git (`render.yaml` marks them `sync: false`); the app reaches Neon over TLS
-  with the certificate and host name checked (`sslmode=verify-full`; `DatabaseTlsGuard` stops the start-up in
-  `prod`/`demo` if a remote database URL asks for less, since `require` trusts any certificate); deploys happen only after CI passes. The public health URL (liveness) reveals only
-  `UP`. Steps and rotation: `docs/runbook.md`.
+- **Deployment (D1, ADR-010):** production runs on one PC with Docker Compose, published by Tailscale Funnel
+  (HTTPS). Secrets (`DB_PASSWORD`, `ADMIN_INITIAL_PASSWORD`) exist only in the git-ignored `infra/.env.prod`;
+  the initial admin password must be changed at first sign-in and is then removed. PostgreSQL has no published
+  port and the app listens on `127.0.0.1` only, so Funnel is the one way in. A remote database is reached
+  only with the certificate and host name checked (`sslmode=verify-full`; `DatabaseTlsGuard` stops the
+  start-up in `prod`/`demo` if a remote URL asks for less). The public health URL (liveness) reveals only
+  `UP`. Backups are a manual `pg_dump` (runbook), which is a recovery risk until a managed host is used.
+  Steps: `docs/runbook.md`.
 - `DemoReset` (demo profile only, never local or prod): every night at 03:00 Cairo, all data is wiped and re-seeded;
   sessions go too, so everyone is signed out. Audited as `DEMO_RESET`.
 - No real emails: the app has no mail library or mail code at all in 1.0.

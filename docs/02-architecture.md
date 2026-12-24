@@ -48,7 +48,7 @@ flowchart LR
   subgraph browser["User's browser"]
     spa["Vue 3 SPA<br/>TypeScript, Pinia, ECharts, vue-i18n"]
   end
-  subgraph host["One Docker container (Render) — ADR-002, ADR-007"]
+  subgraph host["One Docker container — ADR-002, ADR-007, ADR-010"]
     app["Spring Boot app (Java 25)<br/>modules: identity, sites, datasets, ingestion,<br/>analytics, reporting, audit, demo, shared<br/>also serves the built SPA"]
   end
   db[("PostgreSQL 17 (Neon)<br/>data, KPIs, alerts, audit,<br/>sessions (Spring Session JDBC)")]
@@ -81,7 +81,7 @@ flowchart LR
 | Quality | **Spotless** (formatting), **Checkstyle** or **ErrorProne**, ESLint + Prettier | Consistent code that Claude also follows | Automated style gates |
 | Local env | **Docker Compose** (Postgres, Mailpit) | One command to run dependencies | Compose basics |
 | CI/CD | **GitHub Actions** | Free for public repos | Build, test, Docker image, deploy |
-| Hosting | **One Docker container** on Render/Koyeb free tier + **Neon** Postgres free tier (see hosting guide) | Free, simple, single deployable | Deploying a container, env vars, health checks |
+| Hosting | **One Docker container** + PostgreSQL with Docker Compose on one PC, published by **Tailscale Funnel** (ADR-010; Render needed a card) | Free, simple, single deployable | Deploying a container, env vars, health checks |
 
 **Alternatives considered (put them in ADRs):** React instead of Vue (saved for P2–P4); JWT instead of
 sessions (P3); JasperReports instead of HTML→PDF (heavier designer, harder Arabic); Chart.js instead of
@@ -215,4 +215,4 @@ ADR-006 ECharts · ADR-007 Hosting: one container + Neon.
 
 Session 0: Gradle Kotlin DSL, Vite, Docker Compose · Session 3: Flyway, JSONB, OpenAPI · F1: Spring Security sessions +
 CSRF with an SPA · F3–F4: POI streaming, validation pipeline, multipart upload · F5: SQL aggregates, ECharts,
-Pinia · F6: Thymeleaf → PDF, Arabic shaping · Deploy: multi-stage Docker, GitHub Actions, Render/Koyeb + Neon.
+Pinia · F6: Thymeleaf → PDF, Arabic shaping · Deploy: multi-stage Docker, GitHub Actions, Docker Compose + Tailscale Funnel (ADR-010).
