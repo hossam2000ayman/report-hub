@@ -1,6 +1,6 @@
 # ADR-007: Host as one Docker container (Render) + Neon PostgreSQL
 
-- **Status:** Accepted (2026-12-05)
+- **Status:** Superseded by ADR-010 (2026-12-24): Render asked for a card at the first deploy
 - **Date:** 2026-12-05
 - **Traces to:** G-4, NFR-01, NFR-06
 
@@ -45,3 +45,9 @@ Checked before the first deploy (Render free: 0.1 CPU, 512 MB, sleeps after 15 m
 - **Deploys only after CI passes** (`autoDeployTrigger: checksPass` in `render.yaml`); secrets only in Render.
 - Measured with the same limits locally (512 MB, 0.1 CPU): up in ~2.5 min, peak ~350 MB, E2E 6/6.
 - Operations: `docs/runbook.md`.
+
+## Update 2026-12-24: superseded by ADR-010
+At the first deploy Render required a card to verify the account, even on the free plan, and the project's rule
+is no payment method at all. Production now runs on the owner's PC with Docker Compose and Tailscale Funnel
+(ADR-010). What this ADR established still holds: one container, the liveness probe, hourly session cleanup,
+`verify-full` TLS for any remote database, the memory sizing.

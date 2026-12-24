@@ -1,0 +1,56 @@
+# Production on one PC (ADR-010): the app and PostgreSQL, published to the internet by Tailscale Funnel.
+# Separate from docker-compose.yml (development): own project name, own database volume, nothing reachable
+# from the network except through Funnel. Usage (from repo root), after creating infra/.env.prod:
+#   docker compose -f infra/docker-compose.prod.yml --env-file infra/.env.prod up -d --build
+#   tailscale funnel --bg 8088
+# Operations: docs/runbook.md
+name: reporthub-prod
+
+services:
+  postgres:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME:-reporthub}
+      POSTGRES_USER: ${DB_USER:-reporthub}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in infra/.env.prod}
+    # no "ports": only the app reaches the database, over the Compose network
+    volumes:
+      - pgdata-prod:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  app:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      SPRING_PROFILES_ACTIVE: prod # no demo code, data or accounts (ADR-009)
+      SERVER_PORT: "8088" # the development app keeps 8080
+      # single-label host on the Compose network: DatabaseTlsGuard needs no TLS for it
+      DATABASE_URL: jdbc:postgresql://postgres:5432/${DB_NAME:-reporthub}
+      DATABASE_USER: ${DB_USER:-reporthub}
+      DATABASE_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in infra/.env.prod}
+      # first admin, only while there are no users (D-2); empty ADMIN_INITIAL_PASSWORD after first sign-in
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_INITIAL_PASSWORD: ${ADMIN_INITIAL_PASSWORD:-}
+      # no SERVER_TOMCAT_REMOTEIP_INTERNALPROXIES here: an empty value would trust no proxy at all. Add it
+      # only if the client-address check shows it's needed (runbook, "Client address").
+    ports:
+      - "127.0.0.1:8088:8088" # this PC only; Tailscale Funnel forwards public HTTPS here
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8088/actuator/health/liveness | grep -q UP"]
+      interval: 15s
+      timeout: 3s
+      start_period: 60s
+      retries: 5
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  pgdata-prod:
