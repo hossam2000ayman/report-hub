@@ -2,7 +2,7 @@
 # Separate from docker-compose.yml (development): own project name, own database volume, nothing reachable
 # from the network except through Funnel. Usage (from repo root), after creating infra/.env.prod:
 #   docker compose -f infra/docker-compose.prod.yml --env-file infra/.env.prod up -d --build
-#   tailscale funnel --bg 8088
+#   tailscale funnel --bg --https=8443 8088   # the public demo has port 443 (ADR-011)
 # Operations: docs/runbook.md
 name: reporthub-prod
 
@@ -28,6 +28,7 @@ services:
       context: ..
       dockerfile: Dockerfile
     restart: unless-stopped
+    mem_limit: 1g # the JVM takes up to 75 % of this, not of all the memory Docker has
     environment:
       SPRING_PROFILES_ACTIVE: prod # no demo code, data or accounts (ADR-009)
       SERVER_PORT: "8088" # the development app keeps 8080

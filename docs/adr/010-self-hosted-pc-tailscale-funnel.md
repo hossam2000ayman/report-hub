@@ -1,6 +1,6 @@
 # ADR-010: Production on one PC, published with Tailscale Funnel
 
-- **Status:** Accepted (replaces the hosting choice of ADR-007 for now)
+- **Status:** Accepted (replaces the hosting choice of ADR-007 for now); ADR-011 adds the public demo beside it
 - **Date:** 2026-12-24
 - **Traces to:** G-4 (free to run), NFR-06, D1
 
