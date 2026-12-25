@@ -30,27 +30,27 @@
 |---|---|---:|---:|---|
 | F1.1a | V1 migration; `identity` domain (`User`, `Role`, email rules), repository, BCrypt, first-admin bootstrap (D-2); `shared` problem+json handler | 3 | | ✅ done (PRs #6, #7, #8) |
 | F1.1b | V2 Spring Session JDBC; login / logout / `GET /me`; session fixation; absolute 8 h limit (D-4); CSRF cookie-to-header | 3 | | ✅ done (PRs #9, #10) |
-| F1.2 | Role matrix (deny by default, `@PreAuthorize`), `PASSWORD_CHANGE_REQUIRED` + `PUT /me/password`, login rate limit (`TOO_MANY_ATTEMPTS`); role-by-endpoint tests | 5 | | 🔍 in review: PR #11 (1/3 role rules) + 2/3 temporary password + 3/3 rate limit |
-| F1.3 | V3 audit log; users admin API (list paged / create / update / reset password), deactivate/role/site change ends sessions (BR-14, D-7), `SELF_CHANGE_NOT_ALLOWED` (D-6), audit entries (BR-09); read-only `GET /sites` (D-1) | 5 | | 🔍 in review: F1.3a audit + sites (read), F1.3b users admin |
-| F1.4 | Frontend: S-01 sign-in, auth store, route guards, change-password page, AR/EN switch, app shell (RTL layout) | 6 | | 🔍 in review: sign-in, change password, app shell (PrimeVue 4.5, ADR-008) |
-| F1.5 | Frontend: S-06 users list, create/edit dialog, role + site assignment | 5 | | 🔍 in review: users table, create/edit, reset password |
+| F1.2 | Role matrix (deny by default, `@PreAuthorize`), `PASSWORD_CHANGE_REQUIRED` + `PUT /me/password`, login rate limit (`TOO_MANY_ATTEMPTS`); role-by-endpoint tests | 5 | | ✅ done: PR #11 (1/3 role rules) + 2/3 temporary password + 3/3 rate limit |
+| F1.3 | V3 audit log; users admin API (list paged / create / update / reset password), deactivate/role/site change ends sessions (BR-14, D-7), `SELF_CHANGE_NOT_ALLOWED` (D-6), audit entries (BR-09); read-only `GET /sites` (D-1) | 5 | | ✅ done: F1.3a audit + sites (read), F1.3b users admin |
+| F1.4 | Frontend: S-01 sign-in, auth store, route guards, change-password page, AR/EN switch, app shell (RTL layout) | 6 | | ✅ done: sign-in, change password, app shell (PrimeVue 4.5, ADR-008) |
+| F1.5 | Frontend: S-06 users list, create/edit dialog, role + site assignment | 5 | | ✅ done: users table, create/edit, reset password |
 
 ## F2 — Sites & company settings (US-03, US-17 · BR-05, BR-08) · spec: `docs/specs/F2-sites-and-company-settings.md`
 
 | ID | Task | Est (h) | Actual | Status |
 |---|---|---:|---:|---|
-| F2.1 | Sites API (create, update/deactivate BR-08), `DUPLICATE` code; list filtered by access BR-05 extends F1.3's read-only `GET /sites` | 4 | | 🔍 in review: sites API + V4 checks |
-| F2.2 | Company settings API + logo upload (PNG/JPEG ≤ 1 MB) | 3 | | 🔍 in review: company settings + logo |
-| F2.3 | Frontend: S-05 sites, S-09 company settings | 5 | | 🔍 in review: sites + company settings screens |
+| F2.1 | Sites API (create, update/deactivate BR-08), `DUPLICATE` code; list filtered by access BR-05 extends F1.3's read-only `GET /sites` | 4 | | ✅ done: sites API + V4 checks |
+| F2.2 | Company settings API + logo upload (PNG/JPEG ≤ 1 MB) | 3 | | ✅ done: company settings + logo |
+| F2.3 | Frontend: S-05 sites, S-09 company settings | 5 | | ✅ done: sites + company settings screens |
 
 ## F3 — Dataset templates (US-04, US-05 · BR-11, BR-13) · spec: `docs/specs/F3-dataset-templates.md`
 
 | ID | Task | Est (h) | Actual | Status |
 |---|---|---:|---:|---|
-| F3.1a | Migration V5; template domain (columns, KPIs, row limits, assigned sites) + definition validation + column-lock diff; unit tests (spec D-10) | 3 | | 🔍 in review: V5 + template domain rules |
-| F3.1b | Templates API; column lock `TEMPLATE_LOCKED` (BR-11) with row lock; `TemplateKpisChanged` event; audit | 3 | | 🔍 in review: templates API, lock, event, audit |
-| F3.2 | Download empty Excel template, AR/EN headers (US-05), streaming writer (SXSSF) | 3 | | 🔍 in review: empty Excel template (POI 6.0.1) |
-| F3.3 | Frontend: S-04 templates list + editor (columns, KPIs, sites), locked state | 7 | | 🔍 in review: F3.3a list + downloads, F3.3b editor |
+| F3.1a | Migration V5; template domain (columns, KPIs, row limits, assigned sites) + definition validation + column-lock diff; unit tests (spec D-10) | 3 | | ✅ done: V5 + template domain rules |
+| F3.1b | Templates API; column lock `TEMPLATE_LOCKED` (BR-11) with row lock; `TemplateKpisChanged` event; audit | 3 | | ✅ done: templates API, lock, event, audit |
+| F3.2 | Download empty Excel template, AR/EN headers (US-05), streaming writer (SXSSF) | 3 | | ✅ done: empty Excel template (POI 6.0.1) |
+| F3.3 | Frontend: S-04 templates list + editor (columns, KPIs, sites), locked state | 7 | | ✅ done: F3.3a list + downloads, F3.3b editor |
 
 ## F4 — Upload & validation (US-06…US-08 · BR-01…BR-04, BR-08, BR-10) — **risk #1** · spec: `docs/specs/F4-upload-and-validation.md`
 
@@ -67,35 +67,37 @@
 
 | ID | Task | Est (h) | Actual | Status |
 |---|---|---:|---:|---|
-| F5.1 | Dashboard query service on `kpi_value` (cards, trend, by site, alerts, missing BR-13); `GET /api/dashboard`; site filter BR-05 | 6 | | 🔍 in review: F5.1a roll-up rules, F5.1b API |
-| F5.2 | Demo seed: 13 warehouses, Climate + Branch Sales templates, 24 months, demo users (`local`/`demo` profiles) | 4 | | 🔍 in review: `demo` module (ADR-009), NFR-01 8 ms |
-| F5.3 | Frontend: S-02 filters, KPI cards, ECharts trend + site comparison (RTL), alerts panel, missing uploads | 8 | | 🔍 in review: F5.3a screen, F5.3b charts |
+| F5.1 | Dashboard query service on `kpi_value` (cards, trend, by site, alerts, missing BR-13); `GET /api/dashboard`; site filter BR-05 | 6 | | ✅ done: F5.1a roll-up rules, F5.1b API |
+| F5.2 | Demo seed: 13 warehouses, Climate + Branch Sales templates, 24 months, demo users (`local`/`demo` profiles) | 4 | | ✅ done: `demo` module (ADR-009), NFR-01 8 ms |
+| F5.3 | Frontend: S-02 filters, KPI cards, ECharts trend + site comparison (RTL), alerts panel, missing uploads | 8 | | ✅ done: F5.3a screen, F5.3b charts |
 
 ## F7 — Thresholds & alerts (US-13, US-14 · BR-06, BR-12) · spec: `docs/specs/F7-thresholds-and-alerts.md`
 
 | ID | Task | Est (h) | Actual | Status |
 |---|---|---:|---:|---|
-| F7.1 | Thresholds API; severity rule (BR-06, ABOVE/BELOW) in domain; recalculate stored severities on change (BR-12) | 4 | | 🔍 in review: thresholds API, one-statement re-mark |
-| F7.2 | Frontend: S-08 thresholds; alert badges + list after upload | 5 | | 🔍 in review: S-08 + upload alert badges |
+| F7.1 | Thresholds API; severity rule (BR-06, ABOVE/BELOW) in domain; recalculate stored severities on change (BR-12) | 4 | | ✅ done: thresholds API, one-statement re-mark |
+| F7.2 | Frontend: S-08 thresholds; alert badges + list after upload | 5 | | ✅ done: S-08 + upload alert badges |
 
 ## F6 — PDF report (US-12 · NFR-03) — **risk #2** (de-risked by the Session 3B spike) · spec: `docs/specs/F6-pdf-report.md`
 
 | ID | Task | Est (h) | Actual | Status |
 |---|---|---:|---:|---|
-| F6.1a | Report without charts: Thymeleaf template (AR/EN), OpenHTMLtoPDF + bundled Noto fonts, outlier table, throttle; `POST /api/reports` (spec D-6) | 5 | | 🔍 in review: PDF without charts (OpenHTMLtoPDF 1.4, bundled Noto) |
-| F6.1b | JFreeChart SVG charts (spike rules), memory/time check with `-Xmx384m` | 3 | | 🔍 in review: Batik SVG charts (not JFreeSVG, GPL); 10 pages, 2.8 s, ~105 MB of 384 MB |
-| F6.2 | Frontend: S-07 report form (language, period, sites) + download | 3 | | 🔍 in review: S-07 + Export PDF from the dashboard |
+| F6.1a | Report without charts: Thymeleaf template (AR/EN), OpenHTMLtoPDF + bundled Noto fonts, outlier table, throttle; `POST /api/reports` (spec D-6) | 5 | | ✅ done: PDF without charts (OpenHTMLtoPDF 1.4, bundled Noto) |
+| F6.1b | JFreeChart SVG charts (spike rules), memory/time check with `-Xmx384m` | 3 | | ✅ done: Batik SVG charts (not JFreeSVG, GPL); 10 pages, 2.8 s, ~105 MB of 384 MB |
+| F6.2 | Frontend: S-07 report form (language, period, sites) + download | 3 | | ✅ done: S-07 + Export PDF from the dashboard |
 
 ## After the features (Phases 6–8)
 
 | ID | Task | Est (h) | Status |
 |---|---|---:|---|
-| H1 | `/security-review` + fixes | 3 | 🔍 in review: 4 zip-reader DoS fixes (5 review rounds), 1 MB body cap, report snapshot |
-| H2 | Playwright E2E: 2 flows (valid upload → dashboard → PDF; invalid upload → errors) | 4 | 🔍 in review: real image + demo data, CI job |
-| H3 | Demo mode: demo login banner, nightly reset, no real emails (NFR-06) | 3 | 🔍 in review: banner, guard, nightly reset, admin secret |
-| H4 | Accessibility + RTL pass; Lighthouse ≥ 85; performance budget measured | 3 | 🔍 in review: axe AR/EN in E2E, mobile Lighthouse 85–99 ([results](spikes/H4-a11y-performance-results.md)) |
-| D1 | Deploy: Neon + Render, env vars, health check, UptimeRobot, runbook | 4 | 🔍 in review: `render.yaml`, liveness probe, hourly session cleanup, [runbook](runbook.md); first deploy needs your accounts |
-| S1 | README, screenshots/GIF, 60–90 s demo video, case study | 4 |
+| H1 | `/security-review` + fixes | 3 | ✅ done: 4 zip-reader DoS fixes (5 review rounds), 1 MB body cap, report snapshot |
+| H2 | Playwright E2E: 2 flows (valid upload → dashboard → PDF; invalid upload → errors) | 4 | ✅ done: real image + demo data, CI job |
+| H3 | Demo mode: demo login banner, nightly reset, no real emails (NFR-06) | 3 | ✅ done: banner, guard, nightly reset, admin secret |
+| H4 | Accessibility + RTL pass; Lighthouse ≥ 85; performance budget measured | 3 | ✅ done: axe AR/EN in E2E, mobile Lighthouse 85–99 ([results](spikes/H4-a11y-performance-results.md)) |
+| D1 | Deploy: self-hosted with Docker Compose + Tailscale Funnel (ADR-010 replaced Neon + Render), health check, runbook | 4 | ✅ done: production on port 8443 |
+| D3 | Public demo beside production (ADR-011); fix: the public host name was refused with 403 | — | ✅ done: https://reporthub.tail2a0494.ts.net |
+| S1 | README, screenshots/GIF, 60–90 s demo video, case study | 4 | ✅ done: `frontend/showcase/`, [case study](case-study.md) |
+| R1 | Release 1.0.0: versions, domain coverage check, GitHub release | — | ✅ done |
 
 ## Totals and the honest timeline
 
@@ -105,6 +107,8 @@
 | F1–F7 | 122 | |
 | Phases 6–8 | 21 | |
 | **Total** | **156** | |
+
+Actual hours were logged only for T0, so the other rows stay empty.
 
 T0 actual was logged as one total (6 h for T0.1–T0.4), not per task. It ran **54 % under** the
 estimate because Claude wrote the scaffolding; F1+ has more review and hand-written parts, so don't

@@ -167,3 +167,18 @@ One entry per session (template in `../../00-ai-native-sdlc-tutor-roadmap.md` §
   reset; fixed (`eb0ea18`).
 - Next: review and merge PRs #11–#46 in order; decide whether to publish a demo admin account; then D1 deploy
   (Neon + Render, needs your accounts and secrets; choose a fresh DEMO_PASSWORD there).
+
+## Session — 2026-12-25/26 — Go live, showcase and release 1.0.0
+- Done: demo and production both public from one PC through Tailscale Funnel (ports 443 and 8443, ADR-011);
+  README, case study, screenshots and a captioned 78 s video; version 1.0.0 with a coverage check. PRs #49–#52 and
+  the release PR.
+- Decisions: demo on the main link, production on 8443; separate session cookie names, because browsers share
+  cookies between ports of one host; 1 GB memory limit per app; the unused Neon project was deleted.
+- I learned (tech): Funnel passes the public name in the `Host` header; `@SpringBootApplication` also scans
+  `@ManagementContextConfiguration` classes in its own packages, so Boot's child-context rule doesn't protect them;
+  `<bdi>` keeps a Latin name from scrambling an Arabic date.
+- Problems + how solved: every public page returned 403 although all tests passed. The localhost-only filter of the
+  management port also ran on the public port, and every test used `localhost`. Reproduced with one header, then with
+  a failing test (`PublicHostNameTests`), then fixed. The PC once ran out of memory during a test run (406 tests had
+  passed, none failed); run the suite without Docker builds or an IDE Java server beside it.
+- Next: first production admin sign-in with a new password; portfolio entries; then P5 (portfolio site).

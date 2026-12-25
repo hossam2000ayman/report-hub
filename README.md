@@ -85,9 +85,10 @@ against the real Docker image, including accessibility checks in both languages.
 | Dashboard query on 911,810 rows | 8 ms median |
 | 9.4 MB Excel file, 50,000 rows, 384 MB heap | about 5 s |
 | 10-page Arabic PDF report | 2.8 s |
+| Test coverage of the business rules (domain code) | 96 % of lines |
 | Mobile Lighthouse, dashboard | 85 performance, 100 accessibility |
 
-These were measured on my development PC, not under public load.
+The timings are from my development PC, not under public load.
 
 ## Documentation
 
