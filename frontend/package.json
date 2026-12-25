@@ -19,7 +19,8 @@
     "gen:api": "openapi-typescript ../api/openapi.yaml -o src/api/schema.d.ts",
     "format": "prettier --write --experimental-cli src/",
     "format:check": "prettier --check --experimental-cli src/",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "showcase": "playwright test -c showcase/playwright.config.ts"
   },
   "dependencies": {
     "@primeuix/themes": "~2.0.3",
