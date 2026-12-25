@@ -1,12 +1,13 @@
 plugins {
     java
+    jacoco
     alias(libs.plugins.spring.boot)
     alias(libs.plugins.spring.dependency.management)
     alias(libs.plugins.spotless)
 }
 
 group = "dev.hossam"
-version = "0.1.0-SNAPSHOT"
+version = "1.0.0"
 
 java { toolchain { languageVersion = JavaLanguageVersion.of(25) } }
 
@@ -69,7 +70,31 @@ val performanceTest = tasks.register<Test>("performanceTest") {
     shouldRunAfter(tasks.test, memoryTest)
 }
 
-tasks.check { dependsOn(memoryTest, performanceTest) }
+// Business requirements section 9: at least 70 % line coverage of the domain packages (validation, KPIs, severity).
+val domainClasses =
+    sourceSets.main.get().output.classesDirs.asFileTree.matching { include("**/domain/**") }
+
+tasks.jacocoTestReport {
+    dependsOn(tasks.test)
+    classDirectories.setFrom(domainClasses)
+}
+
+tasks.jacocoTestCoverageVerification {
+    dependsOn(tasks.test)
+    classDirectories.setFrom(domainClasses)
+    violationRules {
+        rule {
+            limit {
+                counter = "LINE"
+                minimum = "0.70".toBigDecimal()
+            }
+        }
+    }
+}
+
+tasks.check {
+    dependsOn(memoryTest, performanceTest, tasks.jacocoTestReport, tasks.jacocoTestCoverageVerification)
+}
 
 spotless {
     java {
