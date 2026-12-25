@@ -171,6 +171,10 @@ describe('UploadView (S-03)', () => {
     const wrapper = await mounted({ existing: true })
     await pick(wrapper, 1)
     expect(wrapper.find('[data-test="replace-warning"]').text()).toContain('version 2, by Sara')
+    // each value isolated, or a Latin name scrambles the date after it in Arabic
+    const isolated = wrapper.findAll('[data-test="replace-warning"] bdi')
+    expect(isolated).toHaveLength(2)
+    expect(isolated[0]!.text()).toBe('Sara')
     expect(wrapper.find('[data-test="history"]').text()).toContain('Omar')
     expect(wrapper.find('[data-test="history"]').text()).toContain('Replaced')
   })
