@@ -51,7 +51,7 @@ flowchart LR
   subgraph host["One Docker container — ADR-002, ADR-007, ADR-010"]
     app["Spring Boot app (Java 25)<br/>modules: identity, sites, datasets, ingestion,<br/>analytics, reporting, audit, demo, shared<br/>also serves the built SPA"]
   end
-  db[("PostgreSQL 17 (Neon)<br/>data, KPIs, alerts, audit,<br/>sessions (Spring Session JDBC)")]
+  db[("PostgreSQL 17 (Docker)<br/>data, KPIs, alerts, audit,<br/>sessions (Spring Session JDBC)")]
   mail["Email provider (1.1)"]
   spa -- "HTTPS JSON + session cookie + CSRF token" --> app
   app -- "serves index.html, JS, CSS" --> spa
@@ -81,7 +81,7 @@ flowchart LR
 | Quality | **Spotless** (formatting), **Checkstyle** or **ErrorProne**, ESLint + Prettier | Consistent code that Claude also follows | Automated style gates |
 | Local env | **Docker Compose** (Postgres, Mailpit) | One command to run dependencies | Compose basics |
 | CI/CD | **GitHub Actions** | Free for public repos | Build, test, Docker image, deploy |
-| Hosting | **One Docker container** + PostgreSQL with Docker Compose on one PC, published by **Tailscale Funnel** (ADR-010; Render needed a card) | Free, simple, single deployable | Deploying a container, env vars, health checks |
+| Hosting | **One Docker container** + PostgreSQL with Docker Compose on one PC, published by **Tailscale Funnel**: production (ADR-010) and, separately, the public demo (ADR-011) | Free, simple, single deployable | Deploying a container, env vars, health checks |
 
 **Alternatives considered (put them in ADRs):** React instead of Vue (saved for P2–P4); JWT instead of
 sessions (P3); JasperReports instead of HTML→PDF (heavier designer, harder Arabic); Chart.js instead of
@@ -201,7 +201,7 @@ p1-report-hub/
 
 ADR-001 Modular monolith + Spring Modulith · ADR-002 SPA served by Spring Boot (same origin) · ADR-003 Session
 auth over JWT · ADR-004 Generic rows in JSONB vs typed tables · ADR-005 HTML→PDF with OpenHTMLtoPDF ·
-ADR-006 ECharts · ADR-007 Hosting: one container + Neon.
+ADR-006 ECharts · ADR-007 Hosting: one container + Neon (superseded) · ADR-010 One PC + Tailscale Funnel · ADR-011 Public demo beside production.
 
 ## 11. Spikes and risks
 

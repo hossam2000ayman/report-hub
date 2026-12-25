@@ -1,0 +1,58 @@
+# The public demo on the same PC as production (ADR-011): seeded data, nightly reset, demo accounts on the
+# sign-in page. Its own project name, database and volume: it shares nothing with docker-compose.prod.yml.
+# Usage (from repo root), after creating infra/.env.demo:
+#   docker compose -f infra/docker-compose.demo.yml --env-file infra/.env.demo up -d --build
+#   tailscale funnel --bg 8089
+# Operations: docs/runbook.md
+name: reporthub-demo
+
+services:
+  postgres:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME:-reporthub}
+      POSTGRES_USER: ${DB_USER:-reporthub}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in infra/.env.demo}
+    # no "ports": only the app reaches the database, over the Compose network
+    volumes:
+      - pgdata-demo:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  app:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    mem_limit: 1g # the JVM takes up to 75 % of this, not of all the memory Docker has
+    environment:
+      SPRING_PROFILES_ACTIVE: demo # never together with prod: the seeder refuses to start (ADR-009)
+      SERVER_PORT: "8089" # production has 8088, the development app 8080
+      # Both apps are on one host name (ports 443 and 8443) and browsers share cookies between ports, so the
+      # same name would sign you out of one app when you sign in to the other.
+      SERVER_SERVLET_SESSION_COOKIE_NAME: DEMO_SESSION
+      DATABASE_URL: jdbc:postgresql://postgres:5432/${DB_NAME:-reporthub}
+      DATABASE_USER: ${DB_USER:-reporthub}
+      DATABASE_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in infra/.env.demo}
+      # public: the sign-in page shows it for the uploader and the viewer
+      DEMO_PASSWORD: ${DEMO_PASSWORD:?set DEMO_PASSWORD in infra/.env.demo}
+      # secret, never shown; empty = a random admin password nobody knows
+      DEMO_ADMIN_PASSWORD: ${DEMO_ADMIN_PASSWORD:-}
+    ports:
+      - "127.0.0.1:8089:8089" # this PC only; Tailscale Funnel forwards public HTTPS here
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8089/actuator/health/liveness | grep -q UP"]
+      interval: 15s
+      timeout: 3s
+      start_period: 180s # the first start also seeds 24 months of data
+      retries: 5
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  pgdata-demo:

@@ -1,7 +1,7 @@
 # Threat model (STRIDE-light) — P1 ReportHub
 
 - **Date:** 2026-12-05 (Session 2) · re-check in Phase 6 with `/security-review`
-- **Scope:** Release 1.0. One company per deployment; public demo on free hosting.
+- **Scope:** Release 1.0. One company per deployment; production and a public demo on one PC (ADR-010, ADR-011).
 
 ## What we protect
 | Asset | Why it matters |
@@ -14,7 +14,7 @@
 
 ## Trust boundaries
 1. **Browser → Spring Boot app** (internet, HTTPS). Everything the browser sends is untrusted, including uploaded files.
-2. **App → PostgreSQL** (Neon, TLS with the certificate checked: `sslmode=verify-full`).
+2. **App → PostgreSQL** (same PC, private Compose network, no published port; a remote database would need TLS with the certificate checked: `sslmode=verify-full`).
 3. **PDF output → reader's PDF viewer / Excel template → user's Excel.**
 
 ## Threats (STRIDE) and mitigations
@@ -56,6 +56,11 @@
   start-up in `prod`/`demo` if a remote URL asks for less). The public health URL (liveness) reveals only
   `UP`. Backups are a manual `pg_dump` (runbook), which is a recovery risk until a managed host is used.
   Steps: `docs/runbook.md`.
+- **Demo beside production (ADR-011):** both apps share one host name (ports 443 and 8443), and neither cookies nor
+  `SameSite` separate ports. So the session cookies have different names (`DEMO_SESSION`, `SESSION`), and a session
+  id of one app means nothing in the other: separate databases, passwords and containers. The `XSRF-TOKEN` cookie
+  is shared, which is harmless: it only has to equal the header sent with it. Each app is limited to 1 GB of memory,
+  so a flood on the demo can't take production's memory.
 - `DemoReset` (demo profile only, never local or prod): every night at 03:00 Cairo, all data is wiped and re-seeded;
   sessions go too, so everyone is signed out. Audited as `DEMO_RESET`.
 - No real emails: the app has no mail library or mail code at all in 1.0.

@@ -43,7 +43,7 @@ If code would contradict these docs, stop and ask. When a decision changes, upda
 
 ## Toolchain (pinned)
 
-Java 25.0.1 · Gradle (Kotlin DSL, wrapper) · Node 24 LTS · pnpm 10 · Docker 29 / Compose v5 · PostgreSQL 17 (Docker locally, Neon in prod).
+Java 25.0.1 · Gradle (Kotlin DSL, wrapper) · Node 24 LTS · pnpm 10 · Docker 29 / Compose v5 · PostgreSQL 17 (Docker, locally and in prod).
 Spring Boot 4.x and library versions: pinned in `backend/gradle/libs.versions.toml` once scaffolded.
 
 ## Commands
@@ -75,9 +75,12 @@ docker compose -f infra/docker-compose.yml --profile app up --build   # http://l
 # with the installed Google Chrome (no browser download); CI job "e2e" does the same
 APP_PROFILE=demo DEMO_PASSWORD=<10+ chars> docker compose -f infra/docker-compose.yml --profile app up --build
 E2E_PASSWORD=<same> pnpm -C frontend e2e
-# production on this PC (ADR-010, docs/runbook.md): profile prod on 127.0.0.1:8088, public via Tailscale Funnel
+# production on this PC (ADR-010, docs/runbook.md): profile prod on 127.0.0.1:8088, public via Tailscale Funnel on port 8443
 docker compose -f infra/docker-compose.prod.yml --env-file infra/.env.prod up -d --build
-tailscale funnel --bg 8088
+tailscale funnel --bg --https=8443 8088
+# public demo on this PC (ADR-011): profile demo on 127.0.0.1:8089, public on port 443 (the main link)
+docker compose -f infra/docker-compose.demo.yml --env-file infra/.env.demo up -d --build
+tailscale funnel --bg 8089
 ```
 On Windows, stopping `bootRun` or `pnpm dev` may leave the process running: free port 8080 / 5173 with
 `Get-NetTCPConnection -LocalPort <port>` → `Stop-Process -Id <pid>`.
