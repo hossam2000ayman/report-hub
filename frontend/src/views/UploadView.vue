@@ -377,13 +377,15 @@ const excelUrl = computed(() =>
     </div>
 
     <Message v-if="active" severity="warn" data-test="replace-warning">
-      {{
-        t('upload.replaceWarning', {
-          version: active.version,
-          name: active.uploadedBy,
-          time: formatTime(active.uploadedAt),
-        })
-      }}
+      <i18n-t keypath="upload.replaceWarning" tag="span" scope="global">
+        <template #version>{{ active.version }}</template>
+        <template #name
+          ><bdi>{{ active.uploadedBy }}</bdi></template
+        >
+        <template #time
+          ><bdi>{{ formatTime(active.uploadedAt) }}</bdi></template
+        >
+      </i18n-t>
     </Message>
 
     <div
