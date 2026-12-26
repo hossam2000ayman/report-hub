@@ -98,7 +98,7 @@
 | D3 | Public demo beside production (ADR-011); fix: the public host name was refused with 403 | — | ✅ done: https://reporthub.tail2a0494.ts.net |
 | S1 | README, screenshots/GIF, 60–90 s demo video, case study | 4 | ✅ done: `frontend/showcase/`, [case study](case-study.md) |
 | R1 | Release 1.0.0: versions, domain coverage check, GitHub release | — | ✅ done |
-| D4 | Hosted demo on SnapDeploy + Neon (ADR-012), so it works with the PC off | — | 🟡 rehearsal and code done; accounts and deploy left ([plan](plans/D4-plan.md)) |
+| D4 | Hosted demo on SnapDeploy + Neon (ADR-012), so it works with the PC off | — | ✅ done: https://reporthub-demo-0ea9b.containers.snapdeploy.app; open checks: client address, reset after a day asleep ([plan](plans/D4-plan.md)) |
 
 ## Totals and the honest timeline
 

@@ -5,10 +5,11 @@
 
 **Monthly Excel files in, a live dashboard and Arabic/English PDF reports out.**
 
-### ▶ [Try the live demo](https://reporthub.tail2a0494.ts.net)
+### ▶ [Try the live demo](https://reporthub-demo-0ea9b.containers.snapdeploy.app)
 
 Click **Sign in as Viewer** (all 13 warehouses) or **Sign in as Uploader** (one site); no password to type.
-The demo runs on my own PC, so it is online while that PC is on. Its data resets every night at 03:00 Cairo time.
+The demo sleeps when nobody uses it, so the first visit can take about two minutes to open. Its data resets every day.
+If it doesn't open, try the [backup demo](https://reporthub.tail2a0494.ts.net), which is online while my PC is on.
 
 ![ReportHub in 26 seconds: a refused file, the corrected upload, the dashboard and the PDF report](docs/images/demo.gif)
 

@@ -193,3 +193,13 @@ One entry per session (template in `../../00-ai-native-sdlc-tutor-roadmap.md` §
   log. A thread dump showed the only carrier thread waiting for the jar file's lock; 2 of 2 containers hung with virtual
   threads and 0 of 2 without. Fixed with one host setting.
 - Next: sign up at Neon and SnapDeploy, publish the image, deploy, run the checks; then P2.
+
+## Session — 2026-12-26 — Hosted demo live (D4), P1 finished
+- Done: PR #54 merged, image 1.0.1 published, demo running on SnapDeploy + Neon, links moved to it. The PC demo is the backup.
+- Decisions: 112 MB heap and Java's quick compiler on this host (ADR-012).
+- I learned (tech): the heap is only part of a Java process. Class data, compiled code and threads need memory too, so
+  "75 % of the container" can be too much in a small one. When a container is killed for memory, the app logs nothing.
+- Problems + how solved: a 4-character demo password stopped the start; the minimum is 10. Then the app died during the first,
+  second or third PDF although the rehearsal had passed. The first fix (160 MB heap) wasn't enough; repeating the failure while
+  recording the log, then changing only memory settings, showed the cause.
+- Next: client address check, look at the reset after a day asleep, then P2 (BookingDesk) in a new session.
