@@ -182,3 +182,14 @@ One entry per session (template in `../../00-ai-native-sdlc-tutor-roadmap.md` §
   a failing test (`PublicHostNameTests`), then fixed. The PC once ran out of memory during a test run (406 tests had
   passed, none failed); run the suite without Docker builds or an IDE Java server beside it.
 - Next: first production admin sign-in with a new password; portfolio entries; then P5 (portfolio site).
+
+## Session — 2026-12-26 — Hosted demo prepared (D4), P1 closed out
+- Done: production admin password changed and the app restarted; Upwork profile and first catalog service published;
+  hosting plan D4, its rehearsal, a hand-started image workflow, and a demo reset at start-up.
+- Decisions: SnapDeploy + Neon for the demo (ADR-012), because Aiven's ports are blocked there; production stays on the PC.
+- I learned (tech): a virtual thread that waits during class loading keeps its real thread (*pinned*). With one CPU
+  that is the only one, so the whole app stops.
+- Problems + how solved: in a container with 0.25 CPU the app stopped answering during the first PDF, with no error in the
+  log. A thread dump showed the only carrier thread waiting for the jar file's lock; 2 of 2 containers hung with virtual
+  threads and 0 of 2 without. Fixed with one host setting.
+- Next: sign up at Neon and SnapDeploy, publish the image, deploy, run the checks; then P2.

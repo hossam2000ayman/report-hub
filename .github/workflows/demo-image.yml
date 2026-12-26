@@ -1,0 +1,55 @@
+# D4 (ADR-012): publishes the app image that the hosted demo runs. Started by hand (Actions → Demo image →
+# Run workflow), never on a push, so the public demo changes only when we decide it does.
+name: Demo image
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Image tag, e.g. 1.0.1 (use a new one each time; never overwrite a tag)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  packages: write # push to ghcr.io with the job's own token; no stored secret
+
+jobs:
+  publish:
+    name: Build and publish ghcr.io/hossam2000ayman/report-hub
+    if: github.ref == 'refs/heads/main' # only reviewed code
+    runs-on: ubuntu-latest
+    env:
+      IMAGE: ghcr.io/hossam2000ayman/report-hub
+      VERSION: ${{ inputs.version }} # through env, never pasted into a script
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check the version
+        run: |
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Use a version like 1.0.1"; exit 1
+          fi
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Refuse to overwrite a published version
+        run: |
+          if docker buildx imagetools inspect "$IMAGE:$VERSION" > /dev/null 2>&1; then
+            echo "::error::$IMAGE:$VERSION already exists"; exit 1
+          fi
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/amd64
+          push: true
+          provenance: false # one plain image instead of an index: some hosts can't pull the latter
+          tags: ${{ env.IMAGE }}:${{ inputs.version }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.version=${{ inputs.version }}
+            org.opencontainers.image.licenses=MIT
+          cache-from: type=gha
