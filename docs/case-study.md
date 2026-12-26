@@ -1,7 +1,7 @@
 # Case study: ReportHub
 
 **From a monthly pile of Excel files to one dashboard and a PDF report.**
-[Live demo](https://reporthub.tail2a0494.ts.net) · [Code](https://github.com/hossam2000ayman/report-hub)
+[Live demo](https://reporthub-demo-0ea9b.containers.snapdeploy.app) · [Code](https://github.com/hossam2000ayman/report-hub)
 
 > ReportHub is a portfolio project. The company and its data are invented; the problem is a common one.
 

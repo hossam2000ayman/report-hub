@@ -129,7 +129,8 @@ The same image, without the PC. Production is never part of this.
    | `SERVER_PORT` | no | `8080` |
    | `SPRING_THREADS_VIRTUAL_ENABLED` | no | `false`: **required** with one CPU or less, or the app hangs (ADR-012) |
    | `REPORTHUB_DEMO_READINGS_PER_DAY` | no | `24` |
-   | `JAVA_TOOL_OPTIONS` | no | `-XX:MaxRAMPercentage=75 -XX:+UseSerialGC` |
+   | `JAVA_TOOL_OPTIONS` | no | `-Xmx112m -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -Xss512k -XX:+UseCompactObjectHeaders`: **required**, or the host kills the app within three PDFs (ADR-012) |
+   | `SERVER_TOMCAT_THREADS_MAX` | no | `10` |
    | `DATABASE_URL` | no | `jdbc:postgresql://<host>/<database>?sslmode=verify-full&sslfactory=org.postgresql.ssl.DefaultJavaSSLFactory` |
    | `DATABASE_USER`, `DATABASE_PASSWORD` | **yes** | from Neon |
    | `DEMO_PASSWORD` | no | 10+ characters, shown on the sign-in page |
@@ -152,4 +153,7 @@ project; the PC demo still works. Don't add an uptime monitor: it would use up t
 | The demo has no data or half of it | The seed was interrupted | Reset the demo (above) |
 | Everyone gets "too many attempts" | The app sees the proxy's address for every visitor | Client address check, first start step 6 |
 | The app stops answering, health check included, but uses almost no CPU | Virtual threads on a host with one CPU or less | Set `SPRING_THREADS_VIRTUAL_ENABLED=false` and restart (ADR-012) |
+| The hosted demo answers 502 after a few PDFs, and its log just stops | The container went over 512 MB and was killed from outside, so Java logs no error | Use the `JAVA_TOOL_OPTIONS` of the hosted demo table (ADR-012) |
+| The hosted demo answers 429 "Too many requests" | More than 100 requests a minute from one address; SnapDeploy blocks it for 10 minutes | Wait. Pace any automated check |
+| The hosted demo stops at start with `TOO_SHORT` | `DEMO_PASSWORD` has fewer than 10 characters | Set a longer one in the container settings, then Retry |
 | `OutOfMemoryError` in logs | A much bigger load than expected | Restart; raise `mem_limit` in the Compose file (the JVM uses 75 % of it) |

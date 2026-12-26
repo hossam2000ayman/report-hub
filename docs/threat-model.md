@@ -67,7 +67,9 @@
 - **Hosted demo (ADR-012, SnapDeploy + Neon):** only demo data leaves the PC. The host pulls a public image and gets no
   GitHub access; the image holds no secrets. The Neon password exists only in the host's settings, and the database is
   reached with `sslmode=verify-full`. `DEMO_ADMIN_PASSWORD` is set only while checking the client address, then
-  removed (the next start gives the admin a random password).
+  removed (the next start gives the admin a random password). **Open:** that check hasn't been done yet. If the host hides
+  visitors' addresses, wrong passwords from one visitor could lock a demo account for everyone for 15 minutes; no data
+  is at risk.
 - No real emails: the app has no mail library or mail code at all in 1.0.
 
 ## Top 3 risks to test first

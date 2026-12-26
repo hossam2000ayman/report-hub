@@ -1,6 +1,6 @@
 # D4 plan: host the public demo for free, without a card (SnapDeploy + Neon)
 
-Status: **Approved 2026-12-26; steps 2 and 3 done** (results in ADR-012) · Builds on ADR-007 (one container), ADR-009 (demo), ADR-011 (public demo)
+Status: **Approved 2026-12-26; deployed 2026-12-26** (results in ADR-012) · Builds on ADR-007 (one container), ADR-009 (demo), ADR-011 (public demo)
 
 ## Goal
 
@@ -67,7 +67,8 @@ No change to the database schema, API or screens.
 | `SPRING_PROFILES_ACTIVE` | `demo` |
 | `REPORTHUB_DEMO_READINGS_PER_DAY` | `24` |
 | `SPRING_THREADS_VIRTUAL_ENABLED` | `false` (found in step 2: with one CPU the app hangs without it) |
-| `JAVA_TOOL_OPTIONS` | `-XX:MaxRAMPercentage=75 -XX:+UseSerialGC` |
+| `JAVA_TOOL_OPTIONS` | `-Xmx112m -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -Xss512k -XX:+UseCompactObjectHeaders` (the planned 75 % heap was killed on the real host) |
+| `SERVER_TOMCAT_THREADS_MAX` | `10` |
 | `DATABASE_URL` | `jdbc:postgresql://<neon direct host>/<database>?sslmode=verify-full&sslfactory=org.postgresql.ssl.DefaultJavaSSLFactory` |
 | `DATABASE_USER`, `DATABASE_PASSWORD` | From Neon, typed by the owner |
 | `DEMO_PASSWORD` | New, 10+ characters. It is public: the sign-in page shows it |
@@ -96,6 +97,8 @@ Doing step 1 first means no code is written if a card turns out to be needed.
   visitor's address. The private admin is needed for this check, so set `DEMO_ADMIN_PASSWORD` for it and remove it after.
 - After a day asleep, the first start resets the data.
 - Memory stays under 512 MB during an upload and a PDF.
+
+Result 2026-12-26: all pass, except two that are still open: the client address, and the reset after a day asleep.
 
 ## Risks
 
