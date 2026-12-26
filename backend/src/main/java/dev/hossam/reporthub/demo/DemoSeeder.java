@@ -168,6 +168,12 @@ class DemoSeeder implements ApplicationRunner {
         seed();
     }
 
+    /** Whether this start may seed at all; refuses the public password as the admin's. */
+    boolean configured() {
+        refuseSharedAdminPassword(properties);
+        return properties.seed() && properties.hasPassword();
+    }
+
     void seed() {
         Instant started = clock.instant();
         Setup setup = tx.execute(status -> setUp());

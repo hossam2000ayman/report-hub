@@ -113,6 +113,32 @@ docker compose @f exec postgres pg_restore --clean --if-exists -U reporthub -d r
 docker compose @f start app
 ```
 
+## Hosted demo (SnapDeploy + Neon, ADR-012)
+
+The same image, without the PC. Production is never part of this.
+
+1. **Accounts:** sign up at neon.com and snapdeploy.dev with e-mail. Don't connect GitHub. Stop if either asks for a card.
+2. **Image:** GitHub → Actions → *Demo image* → Run workflow on `main` with a new version (e.g. `1.0.1`). The first time,
+   make the package public: GitHub profile → Packages → report-hub → Package settings → Change visibility.
+3. **Database:** a Neon project with PostgreSQL 17. Use the **direct** host name, without `-pooler`.
+4. **Container:** SnapDeploy, image `ghcr.io/hossam2000ayman/report-hub:<version>`, port `8080`, and these variables:
+
+   | Variable | Secret | Value |
+   |---|---|---|
+   | `SPRING_PROFILES_ACTIVE` | no | `demo` |
+   | `SERVER_PORT` | no | `8080` |
+   | `SPRING_THREADS_VIRTUAL_ENABLED` | no | `false`: **required** with one CPU or less, or the app hangs (ADR-012) |
+   | `REPORTHUB_DEMO_READINGS_PER_DAY` | no | `24` |
+   | `JAVA_TOOL_OPTIONS` | no | `-XX:MaxRAMPercentage=75 -XX:+UseSerialGC` |
+   | `DATABASE_URL` | no | `jdbc:postgresql://<host>/<database>?sslmode=verify-full&sslfactory=org.postgresql.ssl.DefaultJavaSSLFactory` |
+   | `DATABASE_USER`, `DATABASE_PASSWORD` | **yes** | from Neon |
+   | `DEMO_PASSWORD` | no | 10+ characters, shown on the sign-in page |
+
+5. **Check before sharing:** the list in `docs/plans/D4-plan.md`, including the client address (first start, step 6).
+
+**Update:** publish a new version, then change the tag in SnapDeploy. **Undo:** delete the container and the Neon
+project; the PC demo still works. Don't add an uptime monitor: it would use up the 100 free hours in about four days.
+
 ## When something is wrong
 
 | Symptom | Likely cause | What to do |
@@ -125,4 +151,5 @@ docker compose @f start app
 | Signing in to one app signs you out of the other | Both use the same session cookie name | The demo's Compose file must set `SERVER_SERVLET_SESSION_COOKIE_NAME` (ADR-011) |
 | The demo has no data or half of it | The seed was interrupted | Reset the demo (above) |
 | Everyone gets "too many attempts" | The app sees the proxy's address for every visitor | Client address check, first start step 6 |
+| The app stops answering, health check included, but uses almost no CPU | Virtual threads on a host with one CPU or less | Set `SPRING_THREADS_VIRTUAL_ENABLED=false` and restart (ADR-012) |
 | `OutOfMemoryError` in logs | A much bigger load than expected | Restart; raise `mem_limit` in the Compose file (the JVM uses 75 % of it) |

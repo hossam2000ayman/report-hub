@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.web.server.context.WebServerApplicationContext;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.ActiveProfiles;
@@ -137,6 +138,43 @@ class DemoModeTests {
         assertThat(count("select count(*) from audit_log where action = 'DEMO_RESET'"))
                 .isEqualTo(1);
         signedIn(DemoSeeder.UPLOADER_EMAIL); // the demo accounts work again
+    }
+
+    /** D4: a host that sleeps misses 03:00, so an old demo is reset when it wakes up. */
+    @Test
+    void NFR06_startUpResetsADemoSeededMoreThanADayAgo() {
+        addSite("XX-98");
+        jdbc.sql("update audit_log set at = at - interval '25 hours'").update();
+
+        reset.resetIfStale();
+
+        assertThat(count("select count(*) from site where code = 'XX-98'")).isZero();
+        assertThat(count("select count(*) from site")).isEqualTo(18);
+        assertThat(count("select count(*) from audit_log where action = 'DEMO_RESET'"))
+                .isEqualTo(1);
+    }
+
+    @Test
+    void NFR06_startUpKeepsARecentDemo() {
+        addSite("XX-97");
+
+        reset.resetIfStale();
+
+        assertThat(count("select count(*) from site where code = 'XX-97'")).isEqualTo(1);
+        jdbc.sql("delete from site where code = 'XX-97'").update();
+    }
+
+    @Test
+    void NFR06_startUpResetRunsBeforeVisitorsGetIn() {
+        assertThat(reset.isRunning()).isTrue();
+        assertThat(reset.getPhase())
+                .isLessThan(WebServerApplicationContext.START_STOP_LIFECYCLE_PHASE);
+    }
+
+    private void addSite(String code) {
+        jdbc.sql("insert into site (code, name_en, name_ar, active) values (?, 'x', 'x', true)")
+                .param(code)
+                .update();
     }
 
     /**

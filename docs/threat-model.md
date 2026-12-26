@@ -62,7 +62,12 @@
   is shared, which is harmless: it only has to equal the header sent with it. Each app is limited to 1 GB of memory,
   so a flood on the demo can't take production's memory.
 - `DemoReset` (demo profile only, never local or prod): every night at 03:00 Cairo, all data is wiped and re-seeded;
-  sessions go too, so everyone is signed out. Audited as `DEMO_RESET`.
+  sessions go too, so everyone is signed out. Audited as `DEMO_RESET`. Also at start-up when the data is more than a day
+  old, for a host that sleeps through the night (ADR-012).
+- **Hosted demo (ADR-012, SnapDeploy + Neon):** only demo data leaves the PC. The host pulls a public image and gets no
+  GitHub access; the image holds no secrets. The Neon password exists only in the host's settings, and the database is
+  reached with `sslmode=verify-full`. `DEMO_ADMIN_PASSWORD` is set only while checking the client address, then
+  removed (the next start gives the admin a random password).
 - No real emails: the app has no mail library or mail code at all in 1.0.
 
 ## Top 3 risks to test first
